@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_quick_workout"
+        android:shortcutId="start_workout"
+        android:shortcutLongLabel="@string/quick_workout_tile"
+        android:shortcutShortLabel="@string/quick_workout_tile">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="opentrack://start"
+            android:targetClass="com.opentrack.health.MainActivity"
+            android:targetPackage="com.opentrack.health" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+</shortcuts>

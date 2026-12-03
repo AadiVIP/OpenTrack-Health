@@ -1,0 +1,159 @@
+package com.opentrack.health.domain.model
+
+import kotlin.math.roundToInt
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class ReliabilityTier {
+    @SerialName("HIGH") HIGH,
+    @SerialName("MEDIUM") MEDIUM,
+    @SerialName("LOW") LOW;
+
+    val badge: String
+        get() = when (this) {
+            HIGH -> "High reliability"
+            MEDIUM -> "Medium reliability"
+            LOW -> "Estimate only"
+        }
+
+    val explanation: String
+        get() = when (this) {
+            HIGH -> "GPS + motion — accurate route, distance, pace and calories."
+            MEDIUM -> "Motion / barometer — estimated distance and cadence indoors."
+            LOW -> "Timer + MET estimate only — your phone cannot measure reps, form, or water strokes."
+        }
+}
+
+@Serializable
+data class CatalogWorkout(
+    val id: String,
+    val name: String,
+    val category: String,
+    val searchKeywords: List<String> = emptyList(),
+    val metValue: Double,
+    val healthConnectExerciseType: String,
+    val usesGps: Boolean,
+    val countsSteps: Boolean,
+    val reliabilityTier: ReliabilityTier,
+    val reliabilityReason: String,
+) {
+    val searchHaystack: String by lazy {
+        (name + " " + category + " " + searchKeywords.joinToString(" ")).lowercase()
+    }
+}
+
+@Serializable
+data class WorkoutCatalog(val version: Int, val workouts: List<CatalogWorkout>)
+
+@Serializable
+enum class ActivityKind {
+    WALK, RUN, CYCLE, OTHER
+}
+
+@Serializable
+enum class SensorOverride {
+    AUTO_FUSION,
+    PREFER_GPS,
+    PREFER_PEDOMETER,
+}
+
+@Serializable
+enum class BiologicalSex { MALE, FEMALE, UNSPECIFIED }
+
+@Serializable
+enum class UnitSystem { METRIC, IMPERIAL }
+
+@Serializable
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+@Serializable
+data class UserProfile(
+    val heightCm: Double = 170.0,
+    val weightKg: Double = 70.0,
+    val age: Int = 30,
+    val sex: BiologicalSex = BiologicalSex.UNSPECIFIED,
+    val unitSystem: UnitSystem = UnitSystem.METRIC,
+    val displayName: String = "",
+) {
+    fun bmrMifflinStJeor(): Double = when (sex) {
+        BiologicalSex.MALE -> 10 * weightKg + 6.25 * heightCm - 5 * age + 5
+        BiologicalSex.FEMALE -> 10 * weightKg + 6.25 * heightCm - 5 * age - 161
+        BiologicalSex.UNSPECIFIED -> {
+            val male = 10 * weightKg + 6.25 * heightCm - 5 * age + 5
+            val female = 10 * weightKg + 6.25 * heightCm - 5 * age - 161
+            (male + female) / 2.0
+        }
+    }
+
+    /**
+     * Daily fluid target, rounded to 50 ml. The common 30 ml/kg rule, held to a sane band: a
+     * fixed 2 500 ml reads as wrong to a 50 kg and a 110 kg user alike.
+     */
+    fun hydrationGoalMl(): Int = (weightKg * 30.0 / 50.0).roundToInt() * 50
+}
+
+@Serializable
+data class Goals(
+    val steps: Int = 10_000,
+    val activeCalories: Int = 500,
+    val distanceMeters: Int = 8_000,
+    val activeMinutes: Int = 30,
+)
+
+@Serializable
+data class StrideSettings(
+    val walkingMeters: Double = 0.75,
+    val runningMeters: Double = 1.15,
+    val manualOverride: Boolean = false,
+    val calibrationSamples: Int = 0,
+)
+
+@Serializable
+data class SensorSettings(
+    val usePlayServicesDetection: Boolean = true,
+    val autoDetectionEnabled: Boolean = true,
+    val minimumSustainedMinutes: Int = 2,
+    val autoPauseEnabled: Boolean = true,
+    val autoEndMinutes: Int = 10,
+    val sensorOverride: SensorOverride = SensorOverride.AUTO_FUSION,
+    val pedometerEnabled: Boolean = true,
+    val gpsMinTimeMs: Long = 1_000L,
+    val gpsMinDistanceM: Float = 1.0f,
+    val maxGpsAccuracyM: Double = 25.0,
+)
+
+@Serializable
+data class AudioSettings(
+    val enabled: Boolean = true,
+    val cueDistanceMeters: Int = 1_000,
+    val cueIntervalMinutes: Int = 5,
+)
+
+@Serializable
+data class HealthSettings(
+    val writeEnabled: Boolean = false,
+    val twoWaySync: Boolean = false,
+    val syncIntervalHours: Int = 6,
+    val syncSleep: Boolean = true,
+    val syncWeight: Boolean = true,
+    val syncHydration: Boolean = true,
+    val syncExerciseRoutes: Boolean = true,
+)
+
+@Serializable
+data class AppSettings(
+    val profile: UserProfile = UserProfile(),
+    val goals: Goals = Goals(),
+    val stride: StrideSettings = StrideSettings(),
+    val sensors: SensorSettings = SensorSettings(),
+    val audio: AudioSettings = AudioSettings(),
+    val health: HealthSettings = HealthSettings(),
+    val dynamicColor: Boolean = true,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val onboardingComplete: Boolean = false,
+    val bedtimeEstimationEnabled: Boolean = false,
+    val favoriteWorkoutIds: List<String> = emptyList(),
+    val recentWorkoutIds: List<String> = emptyList(),
+)

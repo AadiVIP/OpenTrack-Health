@@ -1,0 +1,4395 @@
+{
+  "version": 1,
+  "workouts": [
+    {
+      "id": "walking",
+      "name": "Walking",
+      "category": "Walking",
+      "searchKeywords": [
+        "hike",
+        "pedometer",
+        "steps",
+        "walk",
+        "walking"
+      ],
+      "metValue": 3.5,
+      "healthConnectExerciseType": "WALKING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "brisk_walking",
+      "name": "Brisk Walking",
+      "category": "Walking",
+      "searchKeywords": [
+        "brisk",
+        "hike",
+        "pedometer",
+        "steps",
+        "walk",
+        "walking"
+      ],
+      "metValue": 4.3,
+      "healthConnectExerciseType": "WALKING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "power_walking",
+      "name": "Power Walking",
+      "category": "Walking",
+      "searchKeywords": [
+        "hike",
+        "pedometer",
+        "power",
+        "steps",
+        "walk",
+        "walking"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "WALKING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "nordic_walking",
+      "name": "Nordic Walking",
+      "category": "Walking",
+      "searchKeywords": [
+        "hike",
+        "nordic",
+        "pedometer",
+        "steps",
+        "walk",
+        "walking"
+      ],
+      "metValue": 5.9,
+      "healthConnectExerciseType": "WALKING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "treadmill_walking",
+      "name": "Treadmill Walking",
+      "category": "Walking",
+      "searchKeywords": [
+        "hike",
+        "pedometer",
+        "steps",
+        "treadmill",
+        "walk",
+        "walking"
+      ],
+      "metValue": 3.8,
+      "healthConnectExerciseType": "WALKING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Treadmill mode uses phone motion and cadence; distance and pace are estimates without GPS."
+    },
+    {
+      "id": "incline_walking",
+      "name": "Incline Walking",
+      "category": "Walking",
+      "searchKeywords": [
+        "hike",
+        "incline",
+        "pedometer",
+        "steps",
+        "walk",
+        "walking"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "WALKING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Treadmill mode uses phone motion and cadence; distance and pace are estimates without GPS."
+    },
+    {
+      "id": "stroller_walking",
+      "name": "Stroller Walking",
+      "category": "Walking",
+      "searchKeywords": [
+        "hike",
+        "pedometer",
+        "steps",
+        "stroller",
+        "walk",
+        "walking"
+      ],
+      "metValue": 3.2,
+      "healthConnectExerciseType": "WALKING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "commuting_walk",
+      "name": "Commuting Walk",
+      "category": "Walking",
+      "searchKeywords": [
+        "commuting",
+        "hike",
+        "pedometer",
+        "steps",
+        "walk",
+        "walking"
+      ],
+      "metValue": 3.5,
+      "healthConnectExerciseType": "WALKING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "dog_walking",
+      "name": "Dog Walking",
+      "category": "Walking",
+      "searchKeywords": [
+        "dog",
+        "hike",
+        "pedometer",
+        "steps",
+        "walk",
+        "walking"
+      ],
+      "metValue": 3.0,
+      "healthConnectExerciseType": "WALKING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "race_walking",
+      "name": "Race Walking",
+      "category": "Walking",
+      "searchKeywords": [
+        "hike",
+        "pedometer",
+        "race",
+        "steps",
+        "walk",
+        "walking"
+      ],
+      "metValue": 6.5,
+      "healthConnectExerciseType": "WALKING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "backpacking",
+      "name": "Backpacking",
+      "category": "Hiking & Outdoors",
+      "searchKeywords": [
+        "backpacking",
+        "hiking",
+        "nature",
+        "outdoor",
+        "outdoors",
+        "trail"
+      ],
+      "metValue": 7.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, distance, pace and elevation; pack weight and terrain difficulty are not measured."
+    },
+    {
+      "id": "rucking",
+      "name": "Rucking",
+      "category": "Hiking & Outdoors",
+      "searchKeywords": [
+        "hiking",
+        "nature",
+        "outdoor",
+        "outdoors",
+        "rucking",
+        "trail"
+      ],
+      "metValue": 7.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, distance, pace and elevation; pack weight and terrain difficulty are not measured."
+    },
+    {
+      "id": "running",
+      "name": "Running",
+      "category": "Running",
+      "searchKeywords": [
+        "jog",
+        "pace",
+        "run",
+        "running",
+        "sprint"
+      ],
+      "metValue": 9.8,
+      "healthConnectExerciseType": "RUNNING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "jogging",
+      "name": "Jogging",
+      "category": "Running",
+      "searchKeywords": [
+        "jog",
+        "jogging",
+        "pace",
+        "run",
+        "running",
+        "sprint"
+      ],
+      "metValue": 7.0,
+      "healthConnectExerciseType": "RUNNING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "trail_running",
+      "name": "Trail Running",
+      "category": "Running",
+      "searchKeywords": [
+        "jog",
+        "pace",
+        "run",
+        "running",
+        "sprint",
+        "trail"
+      ],
+      "metValue": 9.8,
+      "healthConnectExerciseType": "RUNNING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "treadmill_running",
+      "name": "Treadmill Running",
+      "category": "Running",
+      "searchKeywords": [
+        "jog",
+        "pace",
+        "run",
+        "running",
+        "sprint",
+        "treadmill"
+      ],
+      "metValue": 9.8,
+      "healthConnectExerciseType": "RUNNING_TREADMILL",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Treadmill mode uses phone motion and cadence; distance and pace are estimates without GPS."
+    },
+    {
+      "id": "sprinting",
+      "name": "Sprinting",
+      "category": "Running",
+      "searchKeywords": [
+        "jog",
+        "pace",
+        "run",
+        "running",
+        "sprint",
+        "sprinting"
+      ],
+      "metValue": 14.0,
+      "healthConnectExerciseType": "RUNNING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "marathon_running",
+      "name": "Marathon Running",
+      "category": "Running",
+      "searchKeywords": [
+        "jog",
+        "marathon",
+        "pace",
+        "run",
+        "running",
+        "sprint"
+      ],
+      "metValue": 9.8,
+      "healthConnectExerciseType": "RUNNING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "half_marathon",
+      "name": "Half Marathon",
+      "category": "Running",
+      "searchKeywords": [
+        "half",
+        "jog",
+        "marathon",
+        "pace",
+        "run",
+        "running",
+        "sprint"
+      ],
+      "metValue": 9.8,
+      "healthConnectExerciseType": "RUNNING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "5k_run",
+      "name": "5K Run",
+      "category": "Running",
+      "searchKeywords": [
+        "5k",
+        "jog",
+        "pace",
+        "run",
+        "running",
+        "sprint"
+      ],
+      "metValue": 9.8,
+      "healthConnectExerciseType": "RUNNING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "10k_run",
+      "name": "10K Run",
+      "category": "Running",
+      "searchKeywords": [
+        "10k",
+        "jog",
+        "pace",
+        "run",
+        "running",
+        "sprint"
+      ],
+      "metValue": 9.8,
+      "healthConnectExerciseType": "RUNNING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "interval_running",
+      "name": "Interval Running",
+      "category": "Running",
+      "searchKeywords": [
+        "interval",
+        "jog",
+        "pace",
+        "run",
+        "running",
+        "sprint"
+      ],
+      "metValue": 11.0,
+      "healthConnectExerciseType": "RUNNING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "hill_repeats",
+      "name": "Hill Repeats",
+      "category": "Running",
+      "searchKeywords": [
+        "hill",
+        "jog",
+        "pace",
+        "repeats",
+        "run",
+        "running",
+        "sprint"
+      ],
+      "metValue": 11.5,
+      "healthConnectExerciseType": "RUNNING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "stroller_running",
+      "name": "Stroller Running",
+      "category": "Running",
+      "searchKeywords": [
+        "jog",
+        "pace",
+        "run",
+        "running",
+        "sprint",
+        "stroller"
+      ],
+      "metValue": 10.0,
+      "healthConnectExerciseType": "RUNNING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "cycling",
+      "name": "Cycling",
+      "category": "Cycling",
+      "searchKeywords": [
+        "bicycle",
+        "bike",
+        "cycle",
+        "cycling",
+        "ride"
+      ],
+      "metValue": 7.5,
+      "healthConnectExerciseType": "BIKING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, speed, elevation and calories; power output is not measured."
+    },
+    {
+      "id": "road_cycling",
+      "name": "Road Cycling",
+      "category": "Cycling",
+      "searchKeywords": [
+        "bicycle",
+        "bike",
+        "cycle",
+        "cycling",
+        "ride",
+        "road"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "BIKING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, speed, elevation and calories; power output is not measured."
+    },
+    {
+      "id": "mountain_biking",
+      "name": "Mountain Biking",
+      "category": "Cycling",
+      "searchKeywords": [
+        "bicycle",
+        "bike",
+        "biking",
+        "cycle",
+        "cycling",
+        "mountain",
+        "ride"
+      ],
+      "metValue": 8.5,
+      "healthConnectExerciseType": "BIKING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, speed, elevation and calories; power output is not measured."
+    },
+    {
+      "id": "gravel_cycling",
+      "name": "Gravel Cycling",
+      "category": "Cycling",
+      "searchKeywords": [
+        "bicycle",
+        "bike",
+        "cycle",
+        "cycling",
+        "gravel",
+        "ride"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "BIKING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, speed, elevation and calories; power output is not measured."
+    },
+    {
+      "id": "commute_cycling",
+      "name": "Commute Cycling",
+      "category": "Cycling",
+      "searchKeywords": [
+        "bicycle",
+        "bike",
+        "commute",
+        "cycle",
+        "cycling",
+        "ride"
+      ],
+      "metValue": 6.8,
+      "healthConnectExerciseType": "BIKING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, speed, elevation and calories; power output is not measured."
+    },
+    {
+      "id": "e_bike_riding",
+      "name": "E-Bike Riding",
+      "category": "Cycling",
+      "searchKeywords": [
+        "bicycle",
+        "bike",
+        "cycle",
+        "cycling",
+        "e",
+        "ride",
+        "riding"
+      ],
+      "metValue": 4.0,
+      "healthConnectExerciseType": "BIKING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Indoor bike mode estimates calories from time and motion; phone cannot measure power or resistance."
+    },
+    {
+      "id": "stationary_bike",
+      "name": "Stationary Bike",
+      "category": "Cycling",
+      "searchKeywords": [
+        "bicycle",
+        "bike",
+        "cycle",
+        "cycling",
+        "ride",
+        "stationary"
+      ],
+      "metValue": 6.8,
+      "healthConnectExerciseType": "BIKING_STATIONARY",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Indoor bike mode estimates calories from time and motion; phone cannot measure power or resistance."
+    },
+    {
+      "id": "spin_class",
+      "name": "Spin Class",
+      "category": "Cycling",
+      "searchKeywords": [
+        "bicycle",
+        "bike",
+        "class",
+        "cycle",
+        "cycling",
+        "ride",
+        "spin"
+      ],
+      "metValue": 8.5,
+      "healthConnectExerciseType": "BIKING_STATIONARY",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Indoor bike mode estimates calories from time and motion; phone cannot measure power or resistance."
+    },
+    {
+      "id": "bmx_riding",
+      "name": "BMX Riding",
+      "category": "Cycling",
+      "searchKeywords": [
+        "bicycle",
+        "bike",
+        "bmx",
+        "cycle",
+        "cycling",
+        "ride",
+        "riding"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "BIKING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, speed, elevation and calories; power output is not measured."
+    },
+    {
+      "id": "cyclocross",
+      "name": "Cyclocross",
+      "category": "Cycling",
+      "searchKeywords": [
+        "bicycle",
+        "bike",
+        "cycle",
+        "cycling",
+        "cyclocross",
+        "ride"
+      ],
+      "metValue": 10.0,
+      "healthConnectExerciseType": "BIKING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, speed, elevation and calories; power output is not measured."
+    },
+    {
+      "id": "recumbent_bike",
+      "name": "Recumbent Bike",
+      "category": "Cycling",
+      "searchKeywords": [
+        "bicycle",
+        "bike",
+        "cycle",
+        "cycling",
+        "recumbent",
+        "ride"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "BIKING_STATIONARY",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Indoor bike mode estimates calories from time and motion; phone cannot measure power or resistance."
+    },
+    {
+      "id": "handcycling",
+      "name": "Handcycling",
+      "category": "Accessibility",
+      "searchKeywords": [
+        "accessibility",
+        "adaptive",
+        "handcycling",
+        "seated",
+        "wheelchair"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "weight_training",
+      "name": "Weight Training",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "gym",
+        "lift",
+        "strength",
+        "training",
+        "weight",
+        "weights"
+      ],
+      "metValue": 3.5,
+      "healthConnectExerciseType": "STRENGTH_TRAINING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, load or lifting form."
+    },
+    {
+      "id": "strength_training",
+      "name": "Strength Training",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "gym",
+        "lift",
+        "strength",
+        "training",
+        "weights"
+      ],
+      "metValue": 3.5,
+      "healthConnectExerciseType": "STRENGTH_TRAINING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, load or lifting form."
+    },
+    {
+      "id": "powerlifting",
+      "name": "Powerlifting",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "gym",
+        "lift",
+        "powerlifting",
+        "strength",
+        "weights"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "STRENGTH_TRAINING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, load or lifting form."
+    },
+    {
+      "id": "bodybuilding",
+      "name": "Bodybuilding",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "bodybuilding",
+        "gym",
+        "lift",
+        "strength",
+        "weights"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "STRENGTH_TRAINING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, load or lifting form."
+    },
+    {
+      "id": "olympic_weightlifting",
+      "name": "Olympic Weightlifting",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "gym",
+        "lift",
+        "olympic",
+        "strength",
+        "weightlifting",
+        "weights"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "WEIGHTLIFTING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, load or lifting form."
+    },
+    {
+      "id": "bench_press_session",
+      "name": "Bench Press Session",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "bench",
+        "gym",
+        "lift",
+        "press",
+        "session",
+        "strength",
+        "weights"
+      ],
+      "metValue": 3.5,
+      "healthConnectExerciseType": "STRENGTH_TRAINING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, load or lifting form."
+    },
+    {
+      "id": "squat_session",
+      "name": "Squat Session",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "gym",
+        "lift",
+        "session",
+        "squat",
+        "strength",
+        "weights"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "STRENGTH_TRAINING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, load or lifting form."
+    },
+    {
+      "id": "deadlift_session",
+      "name": "Deadlift Session",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "deadlift",
+        "gym",
+        "lift",
+        "session",
+        "strength",
+        "weights"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "STRENGTH_TRAINING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, load or lifting form."
+    },
+    {
+      "id": "kettlebell_training",
+      "name": "Kettlebell Training",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "gym",
+        "kettlebell",
+        "lift",
+        "strength",
+        "training",
+        "weights"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "STRENGTH_TRAINING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "crossfit",
+      "name": "CrossFit",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "crossfit",
+        "gym",
+        "lift",
+        "strength",
+        "weights"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "circuit_training",
+      "name": "Circuit Training",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "circuit",
+        "gym",
+        "lift",
+        "strength",
+        "training",
+        "weights"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "calisthenics",
+      "name": "Calisthenics",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "calisthenics",
+        "gym",
+        "lift",
+        "strength",
+        "weights"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "CALISTHENICS",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "pull_up_session",
+      "name": "Pull-Up Session",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "gym",
+        "lift",
+        "pull",
+        "session",
+        "strength",
+        "up",
+        "weights"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "CALISTHENICS",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, load or lifting form."
+    },
+    {
+      "id": "push_up_session",
+      "name": "Push-Up Session",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "gym",
+        "lift",
+        "push",
+        "session",
+        "strength",
+        "up",
+        "weights"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "CALISTHENICS",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, load or lifting form."
+    },
+    {
+      "id": "resistance_bands",
+      "name": "Resistance Bands",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "bands",
+        "gym",
+        "lift",
+        "resistance",
+        "strength",
+        "weights"
+      ],
+      "metValue": 3.5,
+      "healthConnectExerciseType": "STRENGTH_TRAINING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, load or lifting form."
+    },
+    {
+      "id": "dumbbell_workout",
+      "name": "Dumbbell Workout",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "dumbbell",
+        "gym",
+        "lift",
+        "strength",
+        "weights",
+        "workout"
+      ],
+      "metValue": 4.0,
+      "healthConnectExerciseType": "STRENGTH_TRAINING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, load or lifting form."
+    },
+    {
+      "id": "barbell_workout",
+      "name": "Barbell Workout",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "barbell",
+        "gym",
+        "lift",
+        "strength",
+        "weights",
+        "workout"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "STRENGTH_TRAINING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, load or lifting form."
+    },
+    {
+      "id": "functional_training",
+      "name": "Functional Training",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "functional",
+        "gym",
+        "lift",
+        "strength",
+        "training",
+        "weights"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "boot_camp",
+      "name": "Boot Camp",
+      "category": "Fitness Classes",
+      "searchKeywords": [
+        "boot",
+        "camp",
+        "class",
+        "classes",
+        "fitness",
+        "group",
+        "studio"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "BOOT_CAMP",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "trx_suspension_training",
+      "name": "TRX Suspension Training",
+      "category": "Gym & Strength",
+      "searchKeywords": [
+        "gym",
+        "lift",
+        "strength",
+        "suspension",
+        "training",
+        "trx",
+        "weights"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, load or lifting form."
+    },
+    {
+      "id": "hiit",
+      "name": "HIIT",
+      "category": "HIIT",
+      "searchKeywords": [
+        "burn",
+        "cardio",
+        "hiit",
+        "interval"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "HIGH_INTENSITY_INTERVAL_TRAINING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "tabata",
+      "name": "Tabata",
+      "category": "HIIT",
+      "searchKeywords": [
+        "burn",
+        "cardio",
+        "hiit",
+        "interval",
+        "tabata"
+      ],
+      "metValue": 10.0,
+      "healthConnectExerciseType": "HIGH_INTENSITY_INTERVAL_TRAINING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "high_knees",
+      "name": "High Knees",
+      "category": "HIIT",
+      "searchKeywords": [
+        "burn",
+        "cardio",
+        "high",
+        "hiit",
+        "interval",
+        "knees"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "jump_rope",
+      "name": "Jump Rope",
+      "category": "HIIT",
+      "searchKeywords": [
+        "burn",
+        "cardio",
+        "hiit",
+        "interval",
+        "jump",
+        "rope"
+      ],
+      "metValue": 12.3,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "burpees",
+      "name": "Burpees",
+      "category": "HIIT",
+      "searchKeywords": [
+        "burn",
+        "burpees",
+        "cardio",
+        "hiit",
+        "interval"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "CALISTHENICS",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "jumping_jacks",
+      "name": "Jumping Jacks",
+      "category": "HIIT",
+      "searchKeywords": [
+        "burn",
+        "cardio",
+        "hiit",
+        "interval",
+        "jacks",
+        "jumping"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "box_jumps",
+      "name": "Box Jumps",
+      "category": "HIIT",
+      "searchKeywords": [
+        "box",
+        "burn",
+        "cardio",
+        "hiit",
+        "interval",
+        "jumps"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "battle_ropes",
+      "name": "Battle Ropes",
+      "category": "HIIT",
+      "searchKeywords": [
+        "battle",
+        "burn",
+        "cardio",
+        "hiit",
+        "interval",
+        "ropes"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "yoga",
+      "name": "Yoga",
+      "category": "Yoga & Mobility",
+      "searchKeywords": [
+        "flexibility",
+        "mobility",
+        "stretch",
+        "yoga"
+      ],
+      "metValue": 2.5,
+      "healthConnectExerciseType": "YOGA",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot assess poses, flexibility or form."
+    },
+    {
+      "id": "vinyasa_yoga",
+      "name": "Vinyasa Yoga",
+      "category": "Yoga & Mobility",
+      "searchKeywords": [
+        "flexibility",
+        "mobility",
+        "stretch",
+        "vinyasa",
+        "yoga"
+      ],
+      "metValue": 3.0,
+      "healthConnectExerciseType": "YOGA",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot assess poses, flexibility or form."
+    },
+    {
+      "id": "hatha_yoga",
+      "name": "Hatha Yoga",
+      "category": "Yoga & Mobility",
+      "searchKeywords": [
+        "flexibility",
+        "hatha",
+        "mobility",
+        "stretch",
+        "yoga"
+      ],
+      "metValue": 2.5,
+      "healthConnectExerciseType": "YOGA",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot assess poses, flexibility or form."
+    },
+    {
+      "id": "power_yoga",
+      "name": "Power Yoga",
+      "category": "Yoga & Mobility",
+      "searchKeywords": [
+        "flexibility",
+        "mobility",
+        "power",
+        "stretch",
+        "yoga"
+      ],
+      "metValue": 4.0,
+      "healthConnectExerciseType": "YOGA",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot assess poses, flexibility or form."
+    },
+    {
+      "id": "hot_yoga",
+      "name": "Hot Yoga",
+      "category": "Yoga & Mobility",
+      "searchKeywords": [
+        "flexibility",
+        "hot",
+        "mobility",
+        "stretch",
+        "yoga"
+      ],
+      "metValue": 3.5,
+      "healthConnectExerciseType": "YOGA",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot assess poses, flexibility or form."
+    },
+    {
+      "id": "yin_yoga",
+      "name": "Yin Yoga",
+      "category": "Yoga & Mobility",
+      "searchKeywords": [
+        "flexibility",
+        "mobility",
+        "stretch",
+        "yin",
+        "yoga"
+      ],
+      "metValue": 2.0,
+      "healthConnectExerciseType": "YOGA",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot assess poses, flexibility or form."
+    },
+    {
+      "id": "stretching",
+      "name": "Stretching",
+      "category": "Yoga & Mobility",
+      "searchKeywords": [
+        "flexibility",
+        "mobility",
+        "stretch",
+        "stretching",
+        "yoga"
+      ],
+      "metValue": 2.3,
+      "healthConnectExerciseType": "STRETCHING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot assess poses, flexibility or form."
+    },
+    {
+      "id": "mobility_flow",
+      "name": "Mobility Flow",
+      "category": "Yoga & Mobility",
+      "searchKeywords": [
+        "flexibility",
+        "flow",
+        "mobility",
+        "stretch",
+        "yoga"
+      ],
+      "metValue": 2.5,
+      "healthConnectExerciseType": "STRETCHING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot assess poses, flexibility or form."
+    },
+    {
+      "id": "tai_chi",
+      "name": "Tai Chi",
+      "category": "Mind & Body",
+      "searchKeywords": [
+        "body",
+        "breathing",
+        "calm",
+        "chi",
+        "meditation",
+        "mind",
+        "tai"
+      ],
+      "metValue": 3.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure breathing quality or mindfulness."
+    },
+    {
+      "id": "qigong",
+      "name": "Qigong",
+      "category": "Mind & Body",
+      "searchKeywords": [
+        "body",
+        "breathing",
+        "calm",
+        "meditation",
+        "mind",
+        "qigong"
+      ],
+      "metValue": 2.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure breathing quality or mindfulness."
+    },
+    {
+      "id": "guided_breathing",
+      "name": "Guided Breathing",
+      "category": "Mind & Body",
+      "searchKeywords": [
+        "body",
+        "breathing",
+        "calm",
+        "guided",
+        "meditation",
+        "mind"
+      ],
+      "metValue": 1.3,
+      "healthConnectExerciseType": "GUIDED_BREATHING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure breathing quality or mindfulness."
+    },
+    {
+      "id": "meditation",
+      "name": "Meditation",
+      "category": "Mind & Body",
+      "searchKeywords": [
+        "body",
+        "breathing",
+        "calm",
+        "meditation",
+        "mind"
+      ],
+      "metValue": 1.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure breathing quality or mindfulness."
+    },
+    {
+      "id": "pilates",
+      "name": "Pilates",
+      "category": "Pilates",
+      "searchKeywords": [
+        "barre",
+        "core",
+        "pilates",
+        "reformer"
+      ],
+      "metValue": 3.0,
+      "healthConnectExerciseType": "PILATES",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot assess control, form or reformer resistance."
+    },
+    {
+      "id": "mat_pilates",
+      "name": "Mat Pilates",
+      "category": "Pilates",
+      "searchKeywords": [
+        "barre",
+        "core",
+        "mat",
+        "pilates",
+        "reformer"
+      ],
+      "metValue": 3.0,
+      "healthConnectExerciseType": "PILATES",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot assess control, form or reformer resistance."
+    },
+    {
+      "id": "reformer_pilates",
+      "name": "Reformer Pilates",
+      "category": "Pilates",
+      "searchKeywords": [
+        "barre",
+        "core",
+        "pilates",
+        "reformer"
+      ],
+      "metValue": 3.5,
+      "healthConnectExerciseType": "PILATES",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot assess control, form or reformer resistance."
+    },
+    {
+      "id": "barre_workout",
+      "name": "Barre Workout",
+      "category": "Pilates",
+      "searchKeywords": [
+        "barre",
+        "core",
+        "pilates",
+        "reformer",
+        "workout"
+      ],
+      "metValue": 4.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot assess control, form or reformer resistance."
+    },
+    {
+      "id": "soccer",
+      "name": "Soccer",
+      "category": "Team Sports",
+      "searchKeywords": [
+        "soccer",
+        "sports",
+        "team"
+      ],
+      "metValue": 7.0,
+      "healthConnectExerciseType": "SOCCER",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record movement, distance, pace and calories; sport-specific skills and score are not measured."
+    },
+    {
+      "id": "american_football",
+      "name": "American Football",
+      "category": "Team Sports",
+      "searchKeywords": [
+        "american",
+        "football",
+        "sports",
+        "team"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "FOOTBALL_AMERICAN",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record movement, distance, pace and calories; sport-specific skills and score are not measured."
+    },
+    {
+      "id": "flag_football",
+      "name": "Flag Football",
+      "category": "Team Sports",
+      "searchKeywords": [
+        "flag",
+        "football",
+        "sports",
+        "team"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "FOOTBALL_AMERICAN",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record movement, distance, pace and calories; sport-specific skills and score are not measured."
+    },
+    {
+      "id": "basketball",
+      "name": "Basketball",
+      "category": "Team Sports",
+      "searchKeywords": [
+        "basketball",
+        "sports",
+        "team"
+      ],
+      "metValue": 6.5,
+      "healthConnectExerciseType": "BASKETBALL",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record movement, distance, pace and calories; sport-specific skills and score are not measured."
+    },
+    {
+      "id": "cricket",
+      "name": "Cricket",
+      "category": "Team Sports",
+      "searchKeywords": [
+        "cricket",
+        "sports",
+        "team"
+      ],
+      "metValue": 4.8,
+      "healthConnectExerciseType": "CRICKET",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record movement, distance, pace and calories; sport-specific skills and score are not measured."
+    },
+    {
+      "id": "baseball",
+      "name": "Baseball",
+      "category": "Team Sports",
+      "searchKeywords": [
+        "baseball",
+        "sports",
+        "team"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "BASEBALL",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record movement, distance, pace and calories; sport-specific skills and score are not measured."
+    },
+    {
+      "id": "softball",
+      "name": "Softball",
+      "category": "Team Sports",
+      "searchKeywords": [
+        "softball",
+        "sports",
+        "team"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "SOFTBALL",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record movement, distance, pace and calories; sport-specific skills and score are not measured."
+    },
+    {
+      "id": "volleyball",
+      "name": "Volleyball",
+      "category": "Team Sports",
+      "searchKeywords": [
+        "sports",
+        "team",
+        "volleyball"
+      ],
+      "metValue": 4.0,
+      "healthConnectExerciseType": "VOLLEYBALL",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion tracks movement; sport-specific actions such as jumps and throws are not measured."
+    },
+    {
+      "id": "beach_volleyball",
+      "name": "Beach Volleyball",
+      "category": "Team Sports",
+      "searchKeywords": [
+        "beach",
+        "sports",
+        "team",
+        "volleyball"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "VOLLEYBALL",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record movement, distance, pace and calories; sport-specific skills and score are not measured."
+    },
+    {
+      "id": "handball",
+      "name": "Handball",
+      "category": "Team Sports",
+      "searchKeywords": [
+        "handball",
+        "sports",
+        "team"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "HANDBALL",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion tracks movement; sport-specific actions such as jumps and throws are not measured."
+    },
+    {
+      "id": "rugby",
+      "name": "Rugby",
+      "category": "Team Sports",
+      "searchKeywords": [
+        "rugby",
+        "sports",
+        "team"
+      ],
+      "metValue": 8.3,
+      "healthConnectExerciseType": "RUGBY",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record movement, distance, pace and calories; sport-specific skills and score are not measured."
+    },
+    {
+      "id": "field_hockey",
+      "name": "Field Hockey",
+      "category": "Team Sports",
+      "searchKeywords": [
+        "field",
+        "hockey",
+        "sports",
+        "team"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "HOCKEY",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record movement, distance, pace and calories; sport-specific skills and score are not measured."
+    },
+    {
+      "id": "ice_hockey",
+      "name": "Ice Hockey",
+      "category": "Winter Sports",
+      "searchKeywords": [
+        "hockey",
+        "ice",
+        "ski",
+        "snow",
+        "sports",
+        "winter"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "HOCKEY",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion estimates activity; lift rides, snow conditions and technique affect accuracy."
+    },
+    {
+      "id": "lacrosse",
+      "name": "Lacrosse",
+      "category": "Team Sports",
+      "searchKeywords": [
+        "lacrosse",
+        "sports",
+        "team"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record movement, distance, pace and calories; sport-specific skills and score are not measured."
+    },
+    {
+      "id": "ultimate_frisbee",
+      "name": "Ultimate Frisbee",
+      "category": "Team Sports",
+      "searchKeywords": [
+        "frisbee",
+        "sports",
+        "team",
+        "ultimate"
+      ],
+      "metValue": 7.0,
+      "healthConnectExerciseType": "FRISBEE_DISC",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record movement, distance, pace and calories; sport-specific skills and score are not measured."
+    },
+    {
+      "id": "frisbee",
+      "name": "Frisbee",
+      "category": "Team Sports",
+      "searchKeywords": [
+        "frisbee",
+        "sports",
+        "team"
+      ],
+      "metValue": 3.0,
+      "healthConnectExerciseType": "FRISBEE_DISC",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record movement, distance, pace and calories; sport-specific skills and score are not measured."
+    },
+    {
+      "id": "golf",
+      "name": "Golf",
+      "category": "Sports",
+      "searchKeywords": [
+        "golf",
+        "sports"
+      ],
+      "metValue": 3.5,
+      "healthConnectExerciseType": "GOLF",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record movement, distance, pace and calories; sport-specific skills and score are not measured."
+    },
+    {
+      "id": "disc_golf",
+      "name": "Disc Golf",
+      "category": "Sports",
+      "searchKeywords": [
+        "disc",
+        "golf",
+        "sports"
+      ],
+      "metValue": 3.0,
+      "healthConnectExerciseType": "GOLF",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record movement, distance, pace and calories; sport-specific skills and score are not measured."
+    },
+    {
+      "id": "bowling",
+      "name": "Bowling",
+      "category": "Sports",
+      "searchKeywords": [
+        "bowling",
+        "sports"
+      ],
+      "metValue": 3.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, form, load or water strokes."
+    },
+    {
+      "id": "archery",
+      "name": "Archery",
+      "category": "Sports",
+      "searchKeywords": [
+        "archery",
+        "sports"
+      ],
+      "metValue": 3.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, form, load or water strokes."
+    },
+    {
+      "id": "fencing",
+      "name": "Fencing",
+      "category": "Combat Sports",
+      "searchKeywords": [
+        "boxing",
+        "combat",
+        "fencing",
+        "fight",
+        "martial",
+        "sports"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "FENCING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "horseback_riding",
+      "name": "Horseback Riding",
+      "category": "Equestrian",
+      "searchKeywords": [
+        "equestrian",
+        "horse",
+        "horseback",
+        "riding",
+        "stable"
+      ],
+      "metValue": 5.5,
+      "healthConnectExerciseType": "HORSEBACK_RIDING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "equestrian_training",
+      "name": "Equestrian Training",
+      "category": "Equestrian",
+      "searchKeywords": [
+        "equestrian",
+        "horse",
+        "riding",
+        "stable",
+        "training"
+      ],
+      "metValue": 5.5,
+      "healthConnectExerciseType": "HORSEBACK_RIDING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "dog_agility_training",
+      "name": "Dog Agility Training",
+      "category": "Equestrian",
+      "searchKeywords": [
+        "agility",
+        "dog",
+        "equestrian",
+        "horse",
+        "riding",
+        "stable",
+        "training"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "marching_band",
+      "name": "Marching Band",
+      "category": "Other",
+      "searchKeywords": [
+        "band",
+        "marching",
+        "other"
+      ],
+      "metValue": 4.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "table_tennis",
+      "name": "Table Tennis",
+      "category": "Racquet Sports",
+      "searchKeywords": [
+        "court",
+        "racket",
+        "racquet",
+        "sports",
+        "table",
+        "tennis"
+      ],
+      "metValue": 4.0,
+      "healthConnectExerciseType": "TABLE_TENNIS",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion tracks court movement; rallies, strokes and score are not measured."
+    },
+    {
+      "id": "badminton",
+      "name": "Badminton",
+      "category": "Racquet Sports",
+      "searchKeywords": [
+        "badminton",
+        "court",
+        "racket",
+        "racquet",
+        "sports"
+      ],
+      "metValue": 5.5,
+      "healthConnectExerciseType": "BADMINTON",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion tracks court movement; rallies, strokes and score are not measured."
+    },
+    {
+      "id": "tennis",
+      "name": "Tennis",
+      "category": "Racquet Sports",
+      "searchKeywords": [
+        "court",
+        "racket",
+        "racquet",
+        "sports",
+        "tennis"
+      ],
+      "metValue": 7.3,
+      "healthConnectExerciseType": "TENNIS",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "squash",
+      "name": "Squash",
+      "category": "Racquet Sports",
+      "searchKeywords": [
+        "court",
+        "racket",
+        "racquet",
+        "sports",
+        "squash"
+      ],
+      "metValue": 7.3,
+      "healthConnectExerciseType": "SQUASH",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion tracks court movement; rallies, strokes and score are not measured."
+    },
+    {
+      "id": "racquetball",
+      "name": "Racquetball",
+      "category": "Racquet Sports",
+      "searchKeywords": [
+        "court",
+        "racket",
+        "racquet",
+        "racquetball",
+        "sports"
+      ],
+      "metValue": 7.0,
+      "healthConnectExerciseType": "RACQUETBALL",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion tracks court movement; rallies, strokes and score are not measured."
+    },
+    {
+      "id": "pickleball",
+      "name": "Pickleball",
+      "category": "Racquet Sports",
+      "searchKeywords": [
+        "court",
+        "pickleball",
+        "racket",
+        "racquet",
+        "sports"
+      ],
+      "metValue": 4.8,
+      "healthConnectExerciseType": "TENNIS",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "padel",
+      "name": "Padel",
+      "category": "Racquet Sports",
+      "searchKeywords": [
+        "court",
+        "padel",
+        "racket",
+        "racquet",
+        "sports"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "TENNIS",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "sepak_takraw",
+      "name": "Sepak Takraw",
+      "category": "Racquet Sports",
+      "searchKeywords": [
+        "court",
+        "racket",
+        "racquet",
+        "sepak",
+        "sports",
+        "takraw"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion tracks court movement; rallies, strokes and score are not measured."
+    },
+    {
+      "id": "swimming",
+      "name": "Swimming",
+      "category": "Water Sports",
+      "searchKeywords": [
+        "pool",
+        "sports",
+        "swim",
+        "swimming",
+        "water"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "SWIMMING_POOL",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure water strokes, technique or pool laps."
+    },
+    {
+      "id": "pool_swimming",
+      "name": "Pool Swimming",
+      "category": "Water Sports",
+      "searchKeywords": [
+        "pool",
+        "sports",
+        "swim",
+        "swimming",
+        "water"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "SWIMMING_POOL",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure water strokes, technique or pool laps."
+    },
+    {
+      "id": "lap_swimming",
+      "name": "Lap Swimming",
+      "category": "Water Sports",
+      "searchKeywords": [
+        "lap",
+        "pool",
+        "sports",
+        "swim",
+        "swimming",
+        "water"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "SWIMMING_POOL",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure water strokes, technique or pool laps."
+    },
+    {
+      "id": "open_water_swimming",
+      "name": "Open Water Swimming",
+      "category": "Water Sports",
+      "searchKeywords": [
+        "open",
+        "pool",
+        "sports",
+        "swim",
+        "swimming",
+        "water"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "SWIMMING_OPEN_WATER",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "GPS follows the route where available; phone cannot measure strokes, depth or technique."
+    },
+    {
+      "id": "water_aerobics",
+      "name": "Water Aerobics",
+      "category": "Water Sports",
+      "searchKeywords": [
+        "aerobics",
+        "pool",
+        "sports",
+        "swim",
+        "water"
+      ],
+      "metValue": 5.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure water strokes, technique or pool laps."
+    },
+    {
+      "id": "aqua_jogging",
+      "name": "Aqua Jogging",
+      "category": "Water Sports",
+      "searchKeywords": [
+        "aqua",
+        "jogging",
+        "pool",
+        "sports",
+        "swim",
+        "water"
+      ],
+      "metValue": 5.8,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure water strokes, technique or pool laps."
+    },
+    {
+      "id": "water_polo",
+      "name": "Water Polo",
+      "category": "Water Sports",
+      "searchKeywords": [
+        "polo",
+        "pool",
+        "sports",
+        "swim",
+        "water"
+      ],
+      "metValue": 10.0,
+      "healthConnectExerciseType": "WATER_POLO",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure water strokes, technique or pool laps."
+    },
+    {
+      "id": "diving",
+      "name": "Diving",
+      "category": "Water Sports",
+      "searchKeywords": [
+        "diving",
+        "pool",
+        "sports",
+        "swim",
+        "water"
+      ],
+      "metValue": 3.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure water strokes, technique or pool laps."
+    },
+    {
+      "id": "snorkeling",
+      "name": "Snorkeling",
+      "category": "Water Sports",
+      "searchKeywords": [
+        "pool",
+        "snorkeling",
+        "sports",
+        "swim",
+        "water"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "GPS follows the route where available; phone cannot measure strokes, depth or technique."
+    },
+    {
+      "id": "scuba_diving",
+      "name": "Scuba Diving",
+      "category": "Water Sports",
+      "searchKeywords": [
+        "diving",
+        "pool",
+        "scuba",
+        "sports",
+        "swim",
+        "water"
+      ],
+      "metValue": 7.0,
+      "healthConnectExerciseType": "SCUBA_DIVING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "GPS follows the route where available; phone cannot measure strokes, depth or technique."
+    },
+    {
+      "id": "surfing",
+      "name": "Surfing",
+      "category": "Water Sports",
+      "searchKeywords": [
+        "pool",
+        "sports",
+        "surfing",
+        "swim",
+        "water"
+      ],
+      "metValue": 3.0,
+      "healthConnectExerciseType": "SURFING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "GPS follows the route where available; phone cannot measure strokes, depth or technique."
+    },
+    {
+      "id": "stand_up_paddleboarding",
+      "name": "Stand-Up Paddleboarding",
+      "category": "Water Sports",
+      "searchKeywords": [
+        "paddleboarding",
+        "pool",
+        "sports",
+        "stand",
+        "swim",
+        "up",
+        "water"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "PADDLING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS follows your open-water route; phone cannot measure strokes, depth or technique."
+    },
+    {
+      "id": "kayaking",
+      "name": "Kayaking",
+      "category": "Water Sports",
+      "searchKeywords": [
+        "kayaking",
+        "pool",
+        "sports",
+        "swim",
+        "water"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "PADDLING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS follows your open-water route; phone cannot measure strokes, depth or technique."
+    },
+    {
+      "id": "canoeing",
+      "name": "Canoeing",
+      "category": "Water Sports",
+      "searchKeywords": [
+        "canoeing",
+        "pool",
+        "sports",
+        "swim",
+        "water"
+      ],
+      "metValue": 4.0,
+      "healthConnectExerciseType": "PADDLING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS follows your open-water route; phone cannot measure strokes, depth or technique."
+    },
+    {
+      "id": "rowing",
+      "name": "Rowing",
+      "category": "Rowing & Paddling",
+      "searchKeywords": [
+        "paddling",
+        "rowing"
+      ],
+      "metValue": 7.0,
+      "healthConnectExerciseType": "ROWING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "dragon_boat_racing",
+      "name": "Dragon Boat Racing",
+      "category": "Rowing & Paddling",
+      "searchKeywords": [
+        "boat",
+        "dragon",
+        "paddling",
+        "racing",
+        "rowing"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "ROWING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "hiking",
+      "name": "Hiking",
+      "category": "Hiking & Outdoors",
+      "searchKeywords": [
+        "hiking",
+        "nature",
+        "outdoor",
+        "outdoors",
+        "trail"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, distance, pace and elevation; pack weight and terrain difficulty are not measured."
+    },
+    {
+      "id": "trail_hiking",
+      "name": "Trail Hiking",
+      "category": "Hiking & Outdoors",
+      "searchKeywords": [
+        "hiking",
+        "nature",
+        "outdoor",
+        "outdoors",
+        "trail"
+      ],
+      "metValue": 6.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, distance, pace and elevation; pack weight and terrain difficulty are not measured."
+    },
+    {
+      "id": "backcountry_hiking",
+      "name": "Backcountry Hiking",
+      "category": "Hiking & Outdoors",
+      "searchKeywords": [
+        "backcountry",
+        "hiking",
+        "nature",
+        "outdoor",
+        "outdoors",
+        "trail"
+      ],
+      "metValue": 7.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, distance, pace and elevation; pack weight and terrain difficulty are not measured."
+    },
+    {
+      "id": "mountain_climbing",
+      "name": "Mountain Climbing",
+      "category": "Climbing",
+      "searchKeywords": [
+        "climbing",
+        "mountain"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "rock_climbing",
+      "name": "Rock Climbing",
+      "category": "Climbing",
+      "searchKeywords": [
+        "climbing",
+        "rock"
+      ],
+      "metValue": 8.3,
+      "healthConnectExerciseType": "ROCK_CLIMBING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, form, load or water strokes."
+    },
+    {
+      "id": "bouldering",
+      "name": "Bouldering",
+      "category": "Climbing",
+      "searchKeywords": [
+        "bouldering",
+        "climbing"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "ROCK_CLIMBING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, form, load or water strokes."
+    },
+    {
+      "id": "abseiling",
+      "name": "Abseiling",
+      "category": "Climbing",
+      "searchKeywords": [
+        "abseiling",
+        "climbing"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "ROCK_CLIMBING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, form, load or water strokes."
+    },
+    {
+      "id": "orienteering",
+      "name": "Orienteering",
+      "category": "Hiking & Outdoors",
+      "searchKeywords": [
+        "hiking",
+        "nature",
+        "orienteering",
+        "outdoor",
+        "outdoors",
+        "trail"
+      ],
+      "metValue": 9.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, distance, pace and elevation; pack weight and terrain difficulty are not measured."
+    },
+    {
+      "id": "geocaching",
+      "name": "Geocaching",
+      "category": "Hiking & Outdoors",
+      "searchKeywords": [
+        "geocaching",
+        "hiking",
+        "nature",
+        "outdoor",
+        "outdoors",
+        "trail"
+      ],
+      "metValue": 4.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, distance, pace and elevation; pack weight and terrain difficulty are not measured."
+    },
+    {
+      "id": "nature_walk",
+      "name": "Nature Walk",
+      "category": "Hiking & Outdoors",
+      "searchKeywords": [
+        "hiking",
+        "nature",
+        "outdoor",
+        "outdoors",
+        "trail",
+        "walk"
+      ],
+      "metValue": 3.0,
+      "healthConnectExerciseType": "WALKING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, distance, pace and elevation; pack weight and terrain difficulty are not measured."
+    },
+    {
+      "id": "snowshoeing",
+      "name": "Snowshoeing",
+      "category": "Winter Sports",
+      "searchKeywords": [
+        "ski",
+        "snow",
+        "snowshoeing",
+        "sports",
+        "winter"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "SNOWSHOEING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, speed and elevation; lift rides and snow conditions affect calories."
+    },
+    {
+      "id": "cross_country_skiing",
+      "name": "Cross-Country Skiing",
+      "category": "Winter Sports",
+      "searchKeywords": [
+        "country",
+        "cross",
+        "ski",
+        "skiing",
+        "snow",
+        "sports",
+        "winter"
+      ],
+      "metValue": 9.0,
+      "healthConnectExerciseType": "SKIING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, speed and elevation; lift rides and snow conditions affect calories."
+    },
+    {
+      "id": "ski_touring",
+      "name": "Ski Touring",
+      "category": "Winter Sports",
+      "searchKeywords": [
+        "ski",
+        "snow",
+        "sports",
+        "touring",
+        "winter"
+      ],
+      "metValue": 9.0,
+      "healthConnectExerciseType": "SKIING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, speed and elevation; lift rides and snow conditions affect calories."
+    },
+    {
+      "id": "alpine_skiing",
+      "name": "Alpine Skiing",
+      "category": "Winter Sports",
+      "searchKeywords": [
+        "alpine",
+        "ski",
+        "skiing",
+        "snow",
+        "sports",
+        "winter"
+      ],
+      "metValue": 7.0,
+      "healthConnectExerciseType": "SKIING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, speed and elevation; lift rides and snow conditions affect calories."
+    },
+    {
+      "id": "downhill_skiing",
+      "name": "Downhill Skiing",
+      "category": "Winter Sports",
+      "searchKeywords": [
+        "downhill",
+        "ski",
+        "skiing",
+        "snow",
+        "sports",
+        "winter"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "SKIING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, speed and elevation; lift rides and snow conditions affect calories."
+    },
+    {
+      "id": "snowboarding",
+      "name": "Snowboarding",
+      "category": "Winter Sports",
+      "searchKeywords": [
+        "ski",
+        "snow",
+        "snowboarding",
+        "sports",
+        "winter"
+      ],
+      "metValue": 5.3,
+      "healthConnectExerciseType": "SNOWBOARDING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, speed and elevation; lift rides and snow conditions affect calories."
+    },
+    {
+      "id": "telemark_skiing",
+      "name": "Telemark Skiing",
+      "category": "Winter Sports",
+      "searchKeywords": [
+        "ski",
+        "skiing",
+        "snow",
+        "sports",
+        "telemark",
+        "winter"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "SKIING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, speed and elevation; lift rides and snow conditions affect calories."
+    },
+    {
+      "id": "sledding",
+      "name": "Sledding",
+      "category": "Winter Sports",
+      "searchKeywords": [
+        "ski",
+        "sledding",
+        "snow",
+        "sports",
+        "winter"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion estimates activity; lift rides, snow conditions and technique affect accuracy."
+    },
+    {
+      "id": "snow_shoveling",
+      "name": "Snow Shoveling",
+      "category": "Winter Sports",
+      "searchKeywords": [
+        "shoveling",
+        "ski",
+        "snow",
+        "sports",
+        "winter"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion estimates activity; lift rides, snow conditions and technique affect accuracy."
+    },
+    {
+      "id": "ice_fishing",
+      "name": "Ice Fishing",
+      "category": "Fishing & Hunting",
+      "searchKeywords": [
+        "fishing",
+        "hunting",
+        "ice",
+        "nature",
+        "outdoor",
+        "wild"
+      ],
+      "metValue": 2.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, form, load or water strokes."
+    },
+    {
+      "id": "snowman_building",
+      "name": "Snowman Building",
+      "category": "Winter Sports",
+      "searchKeywords": [
+        "building",
+        "ski",
+        "snow",
+        "snowman",
+        "sports",
+        "winter"
+      ],
+      "metValue": 3.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion estimates activity; lift rides, snow conditions and technique affect accuracy."
+    },
+    {
+      "id": "skijoring",
+      "name": "Skijoring",
+      "category": "Winter Sports",
+      "searchKeywords": [
+        "ski",
+        "skijoring",
+        "snow",
+        "sports",
+        "winter"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "SKIING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion estimates activity; lift rides, snow conditions and technique affect accuracy."
+    },
+    {
+      "id": "inline_skating",
+      "name": "Inline Skating",
+      "category": "Skating",
+      "searchKeywords": [
+        "inline",
+        "skating"
+      ],
+      "metValue": 7.5,
+      "healthConnectExerciseType": "SKATING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, speed and calories; trick quality and technique are not measured."
+    },
+    {
+      "id": "roller_skating",
+      "name": "Roller Skating",
+      "category": "Skating",
+      "searchKeywords": [
+        "roller",
+        "skating"
+      ],
+      "metValue": 7.0,
+      "healthConnectExerciseType": "SKATING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, speed and calories; trick quality and technique are not measured."
+    },
+    {
+      "id": "ice_skating",
+      "name": "Ice Skating",
+      "category": "Winter Sports",
+      "searchKeywords": [
+        "ice",
+        "skating",
+        "ski",
+        "snow",
+        "sports",
+        "winter"
+      ],
+      "metValue": 7.0,
+      "healthConnectExerciseType": "SKATING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion estimates activity; lift rides, snow conditions and technique affect accuracy."
+    },
+    {
+      "id": "skateboarding",
+      "name": "Skateboarding",
+      "category": "Skating",
+      "searchKeywords": [
+        "skateboarding",
+        "skating"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "SKATING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "longboarding",
+      "name": "Longboarding",
+      "category": "Skating",
+      "searchKeywords": [
+        "longboarding",
+        "skating"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "SKATING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "rollerblading",
+      "name": "Rollerblading",
+      "category": "Skating",
+      "searchKeywords": [
+        "rollerblading",
+        "skating"
+      ],
+      "metValue": 7.5,
+      "healthConnectExerciseType": "SKATING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, speed and calories; trick quality and technique are not measured."
+    },
+    {
+      "id": "boxing",
+      "name": "Boxing",
+      "category": "Combat Sports",
+      "searchKeywords": [
+        "boxing",
+        "combat",
+        "fight",
+        "martial",
+        "sports"
+      ],
+      "metValue": 7.8,
+      "healthConnectExerciseType": "BOXING",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "kickboxing",
+      "name": "Kickboxing",
+      "category": "Combat Sports",
+      "searchKeywords": [
+        "boxing",
+        "combat",
+        "fight",
+        "kickboxing",
+        "martial",
+        "sports"
+      ],
+      "metValue": 10.0,
+      "healthConnectExerciseType": "MARTIAL_ARTS",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "muay_thai",
+      "name": "Muay Thai",
+      "category": "Combat Sports",
+      "searchKeywords": [
+        "boxing",
+        "combat",
+        "fight",
+        "martial",
+        "muay",
+        "sports",
+        "thai"
+      ],
+      "metValue": 10.0,
+      "healthConnectExerciseType": "MARTIAL_ARTS",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "karate",
+      "name": "Karate",
+      "category": "Combat Sports",
+      "searchKeywords": [
+        "boxing",
+        "combat",
+        "fight",
+        "karate",
+        "martial",
+        "sports"
+      ],
+      "metValue": 10.0,
+      "healthConnectExerciseType": "MARTIAL_ARTS",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "judo",
+      "name": "Judo",
+      "category": "Combat Sports",
+      "searchKeywords": [
+        "boxing",
+        "combat",
+        "fight",
+        "judo",
+        "martial",
+        "sports"
+      ],
+      "metValue": 10.0,
+      "healthConnectExerciseType": "MARTIAL_ARTS",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "taekwondo",
+      "name": "Taekwondo",
+      "category": "Combat Sports",
+      "searchKeywords": [
+        "boxing",
+        "combat",
+        "fight",
+        "martial",
+        "sports",
+        "taekwondo"
+      ],
+      "metValue": 10.0,
+      "healthConnectExerciseType": "MARTIAL_ARTS",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "brazilian_jiu_jitsu",
+      "name": "Brazilian Jiu-Jitsu",
+      "category": "Combat Sports",
+      "searchKeywords": [
+        "boxing",
+        "brazilian",
+        "combat",
+        "fight",
+        "jitsu",
+        "jiu",
+        "martial",
+        "sports"
+      ],
+      "metValue": 10.0,
+      "healthConnectExerciseType": "MARTIAL_ARTS",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "wrestling",
+      "name": "Wrestling",
+      "category": "Combat Sports",
+      "searchKeywords": [
+        "boxing",
+        "combat",
+        "fight",
+        "martial",
+        "sports",
+        "wrestling"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "MARTIAL_ARTS",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "mixed_martial_arts",
+      "name": "Mixed Martial Arts",
+      "category": "Combat Sports",
+      "searchKeywords": [
+        "arts",
+        "boxing",
+        "combat",
+        "fight",
+        "martial",
+        "mixed",
+        "sports"
+      ],
+      "metValue": 10.0,
+      "healthConnectExerciseType": "MARTIAL_ARTS",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "aikido",
+      "name": "Aikido",
+      "category": "Combat Sports",
+      "searchKeywords": [
+        "aikido",
+        "boxing",
+        "combat",
+        "fight",
+        "martial",
+        "sports"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "MARTIAL_ARTS",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "krav_maga",
+      "name": "Krav Maga",
+      "category": "Combat Sports",
+      "searchKeywords": [
+        "boxing",
+        "combat",
+        "fight",
+        "krav",
+        "maga",
+        "martial",
+        "sports"
+      ],
+      "metValue": 10.0,
+      "healthConnectExerciseType": "MARTIAL_ARTS",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "capoeira",
+      "name": "Capoeira",
+      "category": "Dance",
+      "searchKeywords": [
+        "capoeira",
+        "cardio",
+        "dance",
+        "music"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "MARTIAL_ARTS",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "dancing",
+      "name": "Dancing",
+      "category": "Dance",
+      "searchKeywords": [
+        "cardio",
+        "dance",
+        "dancing",
+        "music"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "DANCING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "ballroom_dancing",
+      "name": "Ballroom Dancing",
+      "category": "Dance",
+      "searchKeywords": [
+        "ballroom",
+        "cardio",
+        "dance",
+        "dancing",
+        "music"
+      ],
+      "metValue": 3.5,
+      "healthConnectExerciseType": "DANCING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "salsa_dancing",
+      "name": "Salsa Dancing",
+      "category": "Dance",
+      "searchKeywords": [
+        "cardio",
+        "dance",
+        "dancing",
+        "music",
+        "salsa"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "DANCING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "zumba",
+      "name": "Zumba",
+      "category": "Dance",
+      "searchKeywords": [
+        "cardio",
+        "dance",
+        "music",
+        "zumba"
+      ],
+      "metValue": 7.0,
+      "healthConnectExerciseType": "DANCING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "hip_hop_dance",
+      "name": "Hip Hop Dance",
+      "category": "Dance",
+      "searchKeywords": [
+        "cardio",
+        "dance",
+        "hip",
+        "hop",
+        "music"
+      ],
+      "metValue": 5.5,
+      "healthConnectExerciseType": "DANCING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "ballet",
+      "name": "Ballet",
+      "category": "Dance",
+      "searchKeywords": [
+        "ballet",
+        "cardio",
+        "dance",
+        "music"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "DANCING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "contemporary_dance",
+      "name": "Contemporary Dance",
+      "category": "Dance",
+      "searchKeywords": [
+        "cardio",
+        "contemporary",
+        "dance",
+        "music"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "DANCING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "swing_dancing",
+      "name": "Swing Dancing",
+      "category": "Dance",
+      "searchKeywords": [
+        "cardio",
+        "dance",
+        "dancing",
+        "music",
+        "swing"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "DANCING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "belly_dancing",
+      "name": "Belly Dancing",
+      "category": "Dance",
+      "searchKeywords": [
+        "belly",
+        "cardio",
+        "dance",
+        "dancing",
+        "music"
+      ],
+      "metValue": 4.0,
+      "healthConnectExerciseType": "DANCING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "square_dancing",
+      "name": "Square Dancing",
+      "category": "Dance",
+      "searchKeywords": [
+        "cardio",
+        "dance",
+        "dancing",
+        "music",
+        "square"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "DANCING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "pole_dancing",
+      "name": "Pole Dancing",
+      "category": "Dance",
+      "searchKeywords": [
+        "cardio",
+        "dance",
+        "dancing",
+        "music",
+        "pole"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "DANCING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "elliptical",
+      "name": "Elliptical",
+      "category": "Cardio Machines",
+      "searchKeywords": [
+        "cardio",
+        "elliptical",
+        "gym",
+        "indoor",
+        "machine",
+        "machines"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "ELLIPTICAL",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "stair_climber",
+      "name": "Stair Climber",
+      "category": "Cardio Machines",
+      "searchKeywords": [
+        "cardio",
+        "climber",
+        "gym",
+        "indoor",
+        "machine",
+        "machines",
+        "stair"
+      ],
+      "metValue": 9.0,
+      "healthConnectExerciseType": "STAIR_CLIMBING_MACHINE",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "arc_trainer",
+      "name": "Arc Trainer",
+      "category": "Cardio Machines",
+      "searchKeywords": [
+        "arc",
+        "cardio",
+        "gym",
+        "indoor",
+        "machine",
+        "machines",
+        "trainer"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "ELLIPTICAL",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "air_bike",
+      "name": "Air Bike",
+      "category": "Cardio Machines",
+      "searchKeywords": [
+        "air",
+        "bike",
+        "cardio",
+        "gym",
+        "indoor",
+        "machine",
+        "machines"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "ski_erg",
+      "name": "Ski Erg",
+      "category": "Cardio Machines",
+      "searchKeywords": [
+        "cardio",
+        "erg",
+        "gym",
+        "indoor",
+        "machine",
+        "machines",
+        "ski"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "rowing_machine",
+      "name": "Rowing Machine",
+      "category": "Cardio Machines",
+      "searchKeywords": [
+        "cardio",
+        "gym",
+        "indoor",
+        "machine",
+        "machines",
+        "rowing"
+      ],
+      "metValue": 7.0,
+      "healthConnectExerciseType": "ROWING_MACHINE",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "treadmill_incline_walk",
+      "name": "Treadmill Incline Walk",
+      "category": "Cardio Machines",
+      "searchKeywords": [
+        "cardio",
+        "gym",
+        "incline",
+        "indoor",
+        "machine",
+        "machines",
+        "treadmill",
+        "walk"
+      ],
+      "metValue": 7.0,
+      "healthConnectExerciseType": "WALKING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "stair_climbing",
+      "name": "Stair Climbing",
+      "category": "Cardio Machines",
+      "searchKeywords": [
+        "cardio",
+        "climbing",
+        "gym",
+        "indoor",
+        "machine",
+        "machines",
+        "stair"
+      ],
+      "metValue": 8.8,
+      "healthConnectExerciseType": "STAIR_CLIMBING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "house_cleaning",
+      "name": "House Cleaning",
+      "category": "Household",
+      "searchKeywords": [
+        "chores",
+        "cleaning",
+        "home",
+        "house",
+        "household"
+      ],
+      "metValue": 3.3,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "vacuuming",
+      "name": "Vacuuming",
+      "category": "Household",
+      "searchKeywords": [
+        "chores",
+        "cleaning",
+        "home",
+        "household",
+        "vacuuming"
+      ],
+      "metValue": 3.3,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "mopping",
+      "name": "Mopping",
+      "category": "Household",
+      "searchKeywords": [
+        "chores",
+        "cleaning",
+        "home",
+        "household",
+        "mopping"
+      ],
+      "metValue": 3.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "sweeping",
+      "name": "Sweeping",
+      "category": "Household",
+      "searchKeywords": [
+        "chores",
+        "cleaning",
+        "home",
+        "household",
+        "sweeping"
+      ],
+      "metValue": 3.3,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "window_cleaning",
+      "name": "Window Cleaning",
+      "category": "Household",
+      "searchKeywords": [
+        "chores",
+        "cleaning",
+        "home",
+        "household",
+        "window"
+      ],
+      "metValue": 3.2,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "laundry",
+      "name": "Laundry",
+      "category": "Household",
+      "searchKeywords": [
+        "chores",
+        "cleaning",
+        "home",
+        "household",
+        "laundry"
+      ],
+      "metValue": 2.3,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "cooking",
+      "name": "Cooking",
+      "category": "Household",
+      "searchKeywords": [
+        "chores",
+        "cleaning",
+        "cooking",
+        "home",
+        "household"
+      ],
+      "metValue": 2.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "washing_dishes",
+      "name": "Washing Dishes",
+      "category": "Household",
+      "searchKeywords": [
+        "chores",
+        "cleaning",
+        "dishes",
+        "home",
+        "household",
+        "washing"
+      ],
+      "metValue": 2.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "moving_furniture",
+      "name": "Moving Furniture",
+      "category": "Household",
+      "searchKeywords": [
+        "chores",
+        "cleaning",
+        "furniture",
+        "home",
+        "household",
+        "moving"
+      ],
+      "metValue": 5.8,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "house_painting",
+      "name": "House Painting",
+      "category": "Household",
+      "searchKeywords": [
+        "chores",
+        "cleaning",
+        "home",
+        "house",
+        "household",
+        "painting"
+      ],
+      "metValue": 3.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "carpet_cleaning",
+      "name": "Carpet Cleaning",
+      "category": "Household",
+      "searchKeywords": [
+        "carpet",
+        "chores",
+        "cleaning",
+        "home",
+        "household"
+      ],
+      "metValue": 3.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "garage_cleaning",
+      "name": "Garage Cleaning",
+      "category": "Household",
+      "searchKeywords": [
+        "chores",
+        "cleaning",
+        "garage",
+        "home",
+        "household"
+      ],
+      "metValue": 4.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "making_beds",
+      "name": "Making Beds",
+      "category": "Household",
+      "searchKeywords": [
+        "beds",
+        "chores",
+        "cleaning",
+        "home",
+        "household",
+        "making"
+      ],
+      "metValue": 2.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "grocery_shopping",
+      "name": "Grocery Shopping",
+      "category": "Household",
+      "searchKeywords": [
+        "chores",
+        "cleaning",
+        "grocery",
+        "home",
+        "household",
+        "shopping"
+      ],
+      "metValue": 2.3,
+      "healthConnectExerciseType": "WALKING",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "childcare",
+      "name": "Childcare",
+      "category": "Household",
+      "searchKeywords": [
+        "childcare",
+        "chores",
+        "cleaning",
+        "home",
+        "household"
+      ],
+      "metValue": 3.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "playing_with_children",
+      "name": "Playing with Children",
+      "category": "Household",
+      "searchKeywords": [
+        "children",
+        "chores",
+        "cleaning",
+        "home",
+        "household",
+        "playing",
+        "with"
+      ],
+      "metValue": 4.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "gardening",
+      "name": "Gardening",
+      "category": "Gardening",
+      "searchKeywords": [
+        "garden",
+        "gardening",
+        "outdoor",
+        "yard"
+      ],
+      "metValue": 3.8,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "mowing_lawn",
+      "name": "Mowing Lawn",
+      "category": "Gardening",
+      "searchKeywords": [
+        "garden",
+        "gardening",
+        "lawn",
+        "mowing",
+        "outdoor",
+        "yard"
+      ],
+      "metValue": 4.8,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "push_mowing",
+      "name": "Push Mowing",
+      "category": "Gardening",
+      "searchKeywords": [
+        "garden",
+        "gardening",
+        "mowing",
+        "outdoor",
+        "push",
+        "yard"
+      ],
+      "metValue": 5.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "weeding",
+      "name": "Weeding",
+      "category": "Gardening",
+      "searchKeywords": [
+        "garden",
+        "gardening",
+        "outdoor",
+        "weeding",
+        "yard"
+      ],
+      "metValue": 3.8,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "raking_leaves",
+      "name": "Raking Leaves",
+      "category": "Gardening",
+      "searchKeywords": [
+        "garden",
+        "gardening",
+        "leaves",
+        "outdoor",
+        "raking",
+        "yard"
+      ],
+      "metValue": 4.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "digging",
+      "name": "Digging",
+      "category": "Gardening",
+      "searchKeywords": [
+        "digging",
+        "garden",
+        "gardening",
+        "outdoor",
+        "yard"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "planting",
+      "name": "Planting",
+      "category": "Gardening",
+      "searchKeywords": [
+        "garden",
+        "gardening",
+        "outdoor",
+        "planting",
+        "yard"
+      ],
+      "metValue": 3.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "hedge_trimming",
+      "name": "Hedge Trimming",
+      "category": "Gardening",
+      "searchKeywords": [
+        "garden",
+        "gardening",
+        "hedge",
+        "outdoor",
+        "trimming",
+        "yard"
+      ],
+      "metValue": 4.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "chopping_wood",
+      "name": "Chopping Wood",
+      "category": "Gardening",
+      "searchKeywords": [
+        "chopping",
+        "garden",
+        "gardening",
+        "outdoor",
+        "wood",
+        "yard"
+      ],
+      "metValue": 6.3,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "wheelbarrow_work",
+      "name": "Wheelbarrow Work",
+      "category": "Gardening",
+      "searchKeywords": [
+        "garden",
+        "gardening",
+        "outdoor",
+        "wheelbarrow",
+        "work",
+        "yard"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "composting",
+      "name": "Composting",
+      "category": "Gardening",
+      "searchKeywords": [
+        "composting",
+        "garden",
+        "gardening",
+        "outdoor",
+        "yard"
+      ],
+      "metValue": 3.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "wheelchair_rolling",
+      "name": "Wheelchair Rolling",
+      "category": "Accessibility",
+      "searchKeywords": [
+        "accessibility",
+        "adaptive",
+        "rolling",
+        "seated",
+        "wheelchair"
+      ],
+      "metValue": 2.5,
+      "healthConnectExerciseType": "WHEELCHAIR",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "adaptive_rowing",
+      "name": "Adaptive Rowing",
+      "category": "Accessibility",
+      "searchKeywords": [
+        "accessibility",
+        "adaptive",
+        "rowing",
+        "seated",
+        "wheelchair"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "ROWING_MACHINE",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "seated_aerobics",
+      "name": "Seated Aerobics",
+      "category": "Accessibility",
+      "searchKeywords": [
+        "accessibility",
+        "adaptive",
+        "aerobics",
+        "seated",
+        "wheelchair"
+      ],
+      "metValue": 3.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "chair_yoga",
+      "name": "Chair Yoga",
+      "category": "Accessibility",
+      "searchKeywords": [
+        "accessibility",
+        "adaptive",
+        "chair",
+        "seated",
+        "wheelchair",
+        "yoga"
+      ],
+      "metValue": 2.0,
+      "healthConnectExerciseType": "YOGA",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, form, load or water strokes."
+    },
+    {
+      "id": "adaptive_cycling",
+      "name": "Adaptive Cycling",
+      "category": "Accessibility",
+      "searchKeywords": [
+        "accessibility",
+        "adaptive",
+        "cycling",
+        "seated",
+        "wheelchair"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "BIKING",
+      "usesGps": true,
+      "countsSteps": false,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "aerobics_class",
+      "name": "Aerobics Class",
+      "category": "Fitness Classes",
+      "searchKeywords": [
+        "aerobics",
+        "class",
+        "classes",
+        "fitness",
+        "group",
+        "studio"
+      ],
+      "metValue": 7.3,
+      "healthConnectExerciseType": "EXERCISE_CLASS",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion estimates class effort; instructor intensity and equipment are not measured."
+    },
+    {
+      "id": "dance_fitness_class",
+      "name": "Dance Fitness Class",
+      "category": "Fitness Classes",
+      "searchKeywords": [
+        "class",
+        "classes",
+        "dance",
+        "fitness",
+        "group",
+        "studio"
+      ],
+      "metValue": 7.0,
+      "healthConnectExerciseType": "DANCING",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion estimates class effort; instructor intensity and equipment are not measured."
+    },
+    {
+      "id": "step_aerobics",
+      "name": "Step Aerobics",
+      "category": "Fitness Classes",
+      "searchKeywords": [
+        "aerobics",
+        "class",
+        "classes",
+        "fitness",
+        "group",
+        "step",
+        "studio"
+      ],
+      "metValue": 7.0,
+      "healthConnectExerciseType": "EXERCISE_CLASS",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion estimates class effort; instructor intensity and equipment are not measured."
+    },
+    {
+      "id": "water_fitness_class",
+      "name": "Water Fitness Class",
+      "category": "Fitness Classes",
+      "searchKeywords": [
+        "class",
+        "classes",
+        "fitness",
+        "group",
+        "studio",
+        "water"
+      ],
+      "metValue": 5.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Timer + MET estimate only; your phone cannot measure reps, form, load or water strokes."
+    },
+    {
+      "id": "parkour",
+      "name": "Parkour",
+      "category": "Adventure",
+      "searchKeywords": [
+        "adventure",
+        "balance",
+        "fun",
+        "outdoor",
+        "parkour"
+      ],
+      "metValue": 8.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "slacklining",
+      "name": "Slacklining",
+      "category": "Adventure",
+      "searchKeywords": [
+        "adventure",
+        "balance",
+        "fun",
+        "outdoor",
+        "slacklining"
+      ],
+      "metValue": 3.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "trampoline",
+      "name": "Trampoline",
+      "category": "Adventure",
+      "searchKeywords": [
+        "adventure",
+        "balance",
+        "fun",
+        "outdoor",
+        "trampoline"
+      ],
+      "metValue": 4.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "metal_detecting",
+      "name": "Metal Detecting",
+      "category": "Hiking & Outdoors",
+      "searchKeywords": [
+        "detecting",
+        "hiking",
+        "metal",
+        "nature",
+        "outdoor",
+        "outdoors",
+        "trail"
+      ],
+      "metValue": 2.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, distance, pace and elevation; pack weight and terrain difficulty are not measured."
+    },
+    {
+      "id": "foraging",
+      "name": "Foraging",
+      "category": "Hiking & Outdoors",
+      "searchKeywords": [
+        "foraging",
+        "hiking",
+        "nature",
+        "outdoor",
+        "outdoors",
+        "trail"
+      ],
+      "metValue": 3.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record route, distance, pace and elevation; pack weight and terrain difficulty are not measured."
+    },
+    {
+      "id": "fly_fishing",
+      "name": "Fly Fishing",
+      "category": "Fishing & Hunting",
+      "searchKeywords": [
+        "fishing",
+        "fly",
+        "hunting",
+        "nature",
+        "outdoor",
+        "wild"
+      ],
+      "metValue": 3.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "fishing",
+      "name": "Fishing",
+      "category": "Fishing & Hunting",
+      "searchKeywords": [
+        "fishing",
+        "hunting",
+        "nature",
+        "outdoor",
+        "wild"
+      ],
+      "metValue": 3.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "hunting",
+      "name": "Hunting",
+      "category": "Fishing & Hunting",
+      "searchKeywords": [
+        "fishing",
+        "hunting",
+        "nature",
+        "outdoor",
+        "wild"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "construction_work",
+      "name": "Construction Work",
+      "category": "Workplace",
+      "searchKeywords": [
+        "construction",
+        "job",
+        "labor",
+        "work",
+        "workplace"
+      ],
+      "metValue": 4.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "farming",
+      "name": "Farming",
+      "category": "Workplace",
+      "searchKeywords": [
+        "farming",
+        "job",
+        "labor",
+        "work",
+        "workplace"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "forestry",
+      "name": "Forestry",
+      "category": "Workplace",
+      "searchKeywords": [
+        "forestry",
+        "job",
+        "labor",
+        "work",
+        "workplace"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    },
+    {
+      "id": "manual_labor",
+      "name": "Manual Labor",
+      "category": "Workplace",
+      "searchKeywords": [
+        "job",
+        "labor",
+        "manual",
+        "work",
+        "workplace"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "firewood_splitting",
+      "name": "Firewood Splitting",
+      "category": "Workplace",
+      "searchKeywords": [
+        "firewood",
+        "job",
+        "labor",
+        "splitting",
+        "work",
+        "workplace"
+      ],
+      "metValue": 6.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "furniture_assembly",
+      "name": "Furniture Assembly",
+      "category": "Household",
+      "searchKeywords": [
+        "assembly",
+        "chores",
+        "cleaning",
+        "furniture",
+        "home",
+        "household"
+      ],
+      "metValue": 3.5,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": true,
+      "reliabilityTier": "MEDIUM",
+      "reliabilityReason": "Phone motion and barometer estimate distance, cadence and calories; GPS precision and exercise quality can vary."
+    },
+    {
+      "id": "standing_desk_work",
+      "name": "Standing Desk Work",
+      "category": "Workplace",
+      "searchKeywords": [
+        "desk",
+        "job",
+        "labor",
+        "standing",
+        "work",
+        "workplace"
+      ],
+      "metValue": 1.8,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": false,
+      "countsSteps": false,
+      "reliabilityTier": "LOW",
+      "reliabilityReason": "Phone motion estimates movement; lifting and tool use are not measured."
+    },
+    {
+      "id": "stroller_fitness",
+      "name": "Stroller Fitness",
+      "category": "Fitness Classes",
+      "searchKeywords": [
+        "class",
+        "classes",
+        "fitness",
+        "group",
+        "stroller",
+        "studio"
+      ],
+      "metValue": 5.0,
+      "healthConnectExerciseType": "OTHER_WORKOUT",
+      "usesGps": true,
+      "countsSteps": true,
+      "reliabilityTier": "HIGH",
+      "reliabilityReason": "GPS + phone motion record your route, distance, pace, elevation and calories; technique and equipment load are not measured."
+    }
+  ]
+}

@@ -1,0 +1,1016 @@
+package com.opentrack.health.ui.settings
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.material.icons.rounded.Upload
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.opentrack.health.domain.model.BiologicalSex
+import com.opentrack.health.domain.model.Goals
+import com.opentrack.health.domain.model.SensorOverride
+import com.opentrack.health.domain.model.ThemeMode
+import com.opentrack.health.domain.model.UnitSystem
+import com.opentrack.health.domain.model.UserProfile
+import com.opentrack.health.health.HealthAvailability
+import com.opentrack.health.ui.common.UiFormat
+import com.opentrack.health.ui.components.SectionHeader
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    viewModel: SettingsViewModel = hiltViewModel(),
+    onBack: () -> Unit,
+    onOpenSensors: () -> Unit,
+    onOpenSync: () -> Unit,
+    onOpenWellness: () -> Unit,
+    onOpenInsights: () -> Unit,
+    onReplayOnboarding: () -> Unit,
+) {
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val syncMeta by viewModel.syncMeta.collectAsStateWithLifecycle()
+    val stepState by viewModel.stepState.collectAsStateWithLifecycle()
+    val availability by viewModel.healthAvailability.collectAsStateWithLifecycle()
+    val message by viewModel.message.collectAsStateWithLifecycle()
+    val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val cacheBytes by viewModel.cacheBytes.collectAsStateWithLifecycle()
+    val cacheFiles by viewModel.mapCacheFiles.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+    val powerManager = remember { context.getSystemService(PowerManager::class.java) }
+    var batteryIgnored by remember { mutableStateOf(powerManager.isIgnoringBatteryOptimizations(context.packageName)) }
+    var permissionTick by remember { mutableIntStateOf(0) }
+
+    var showProfile by remember { mutableStateOf(false) }
+    var showGoals by remember { mutableStateOf(false) }
+    var showStride by remember { mutableStateOf(false) }
+    var pendingRestore by remember { mutableStateOf<Uri?>(null) }
+    val imperial = settings.profile.unitSystem == UnitSystem.IMPERIAL
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        permissionTick++
+        batteryIgnored = powerManager.isIgnoringBatteryOptimizations(context.packageName)
+    }
+
+    val exportJson = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri -> uri?.let(viewModel::exportJson) }
+    val exportZip = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip"),
+    ) { uri -> uri?.let(viewModel::exportCsvZip) }
+    val exportDb = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri -> uri?.let(viewModel::exportSqlite) }
+    val restoreLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) pendingRestore = uri }
+
+    LaunchedEffect(message) {
+        message?.let {
+            snackbar.showSnackbar(it)
+            viewModel.clearMessage()
+        }
+    }
+
+    val missingPermissions = remember(permissionTick, settings.onboardingComplete) {
+        buildList {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) !=
+                PackageManager.PERMISSION_GRANTED
+            ) add(Manifest.permission.ACCESS_FINE_LOCATION)
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) !=
+                PackageManager.PERMISSION_GRANTED
+            ) add(Manifest.permission.ACTIVITY_RECOGNITION)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            ) add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Settings") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.padding(padding),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                SettingsCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                settings.profile.displayName.ifBlank { "Your profile" },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                "${settings.profile.age} y • ${settings.profile.sex.label()} • " +
+                                    UiFormat.height(settings.profile.heightCm, imperial) + " • " +
+                                    UiFormat.weight(settings.profile.weightKg, imperial),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        OutlinedButton(onClick = { showProfile = true }) { Text("Edit") }
+                    }
+                }
+            }
+
+            item {
+                SettingsCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Flag, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Daily goals", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "${UiFormat.steps(settings.goals.steps.toLong())} steps • ${settings.goals.activeCalories} kcal • " +
+                                    UiFormat.distance(settings.goals.distanceMeters.toDouble(), imperial) + " • " +
+                                    "${settings.goals.activeMinutes} min",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        OutlinedButton(onClick = { showGoals = true }) { Text("Edit") }
+                    }
+                }
+            }
+
+            item {
+                SettingsCard {
+                    SectionHeader(title = "Appearance")
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ThemeMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = settings.themeMode == mode,
+                                onClick = { viewModel.setTheme(mode) },
+                                label = { Text(mode.name.lowercase().replaceFirstChar(Char::uppercase)) },
+                            )
+                        }
+                    }
+                    SettingSwitch(
+                        title = "Dynamic colour",
+                        subtitle = "Use the wallpaper palette on Android 12+",
+                        checked = settings.dynamicColor,
+                        onCheckedChange = viewModel::setDynamicColor,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text("Units", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(
+                            selected = settings.profile.unitSystem == UnitSystem.METRIC,
+                            onClick = { viewModel.setUnits(UnitSystem.METRIC) },
+                            label = { Text("Metric") },
+                        )
+                        FilterChip(
+                            selected = settings.profile.unitSystem == UnitSystem.IMPERIAL,
+                            onClick = { viewModel.setUnits(UnitSystem.IMPERIAL) },
+                            label = { Text("Imperial") },
+                        )
+                    }
+                }
+            }
+
+            item {
+                SettingsCard {
+                    SectionHeader(title = "Sensors and auto-detection")
+                    Spacer(Modifier.height(4.dp))
+                    SettingsRow(
+                        icon = Icons.Rounded.Sensors,
+                        title = "Sensor diagnostics",
+                        subtitle = "${stepState.source} • ${stepState.message}",
+                        onClick = onOpenSensors,
+                    )
+                    SettingSwitch(
+                        title = "Automatic workout detection",
+                        subtitle = "Suggest or start walking, running and cycling after sustained motion.",
+                        checked = settings.sensors.autoDetectionEnabled,
+                        onCheckedChange = viewModel::setAutoDetection,
+                    )
+                    SettingSwitch(
+                        title = "Prefer Play Services detection",
+                        subtitle = "Uses only the Activity Recognition API. GPS tracking itself never uses Play Services.",
+                        checked = settings.sensors.usePlayServicesDetection,
+                        onCheckedChange = viewModel::setPlayServicesDetection,
+                    )
+                    SettingSwitch(
+                        title = "Auto-pause",
+                        subtitle = "Pause when no movement is detected for 10 seconds.",
+                        checked = settings.sensors.autoPauseEnabled,
+                        onCheckedChange = viewModel::setAutoPause,
+                    )
+                    // Sliders keep their own state and only commit on release. Writing straight
+                    // through would hit DataStore dozens of times per drag, and every write
+                    // re-serialises the whole settings blob.
+                    var sustainedDraft by remember(settings.sensors.minimumSustainedMinutes) {
+                        mutableFloatStateOf(settings.sensors.minimumSustainedMinutes.toFloat())
+                    }
+                    Text(
+                        "Minimum sustained minutes: ${sustainedDraft.toInt()}",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Slider(
+                        value = sustainedDraft,
+                        onValueChange = { sustainedDraft = it },
+                        onValueChangeFinished = { viewModel.setMinimumSustained(sustainedDraft.toInt()) },
+                        valueRange = 1f..10f,
+                        steps = 8,
+                    )
+                    var autoEndDraft by remember(settings.sensors.autoEndMinutes) {
+                        mutableFloatStateOf(settings.sensors.autoEndMinutes.toFloat())
+                    }
+                    Text(
+                        "Auto-end after pause: ${if (autoEndDraft.toInt() == 0) "never" else "${autoEndDraft.toInt()} min"}",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Slider(
+                        value = autoEndDraft,
+                        onValueChange = { autoEndDraft = it },
+                        onValueChangeFinished = { viewModel.setAutoEndMinutes(autoEndDraft.toInt()) },
+                        valueRange = 0f..60f,
+                        steps = 11,
+                    )
+                    Text("Sensor mode", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(
+                            selected = settings.sensors.sensorOverride == SensorOverride.AUTO_FUSION,
+                            onClick = { viewModel.setSensorOverride(SensorOverride.AUTO_FUSION) },
+                            label = { Text("Fusion") },
+                        )
+                        FilterChip(
+                            selected = settings.sensors.sensorOverride == SensorOverride.PREFER_GPS,
+                            onClick = { viewModel.setSensorOverride(SensorOverride.PREFER_GPS) },
+                            label = { Text("GPS") },
+                        )
+                        FilterChip(
+                            selected = settings.sensors.sensorOverride == SensorOverride.PREFER_PEDOMETER,
+                            onClick = { viewModel.setSensorOverride(SensorOverride.PREFER_PEDOMETER) },
+                            label = { Text("Pedometer") },
+                        )
+                    }
+                    var accuracyDraft by remember(settings.sensors.maxGpsAccuracyM) {
+                        mutableFloatStateOf(settings.sensors.maxGpsAccuracyM.toFloat())
+                    }
+                    Text(
+                        "GPS accuracy gate: ±${accuracyDraft.toInt()} m",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Slider(
+                        value = accuracyDraft,
+                        onValueChange = { accuracyDraft = it },
+                        onValueChangeFinished = { viewModel.setMaxGpsAccuracy(accuracyDraft.toDouble()) },
+                        valueRange = 8f..60f,
+                        steps = 12,
+                    )
+                }
+            }
+
+            item {
+                SettingsCard {
+                    SectionHeader(title = "Training")
+                    SettingsRow(
+                        icon = Icons.Rounded.Straighten,
+                        title = "Stride calibration",
+                        subtitle = "Walk %.2f m • Run %.2f m${if (settings.stride.manualOverride) " • manual" else " • auto-calibrated"}".format(
+                            settings.stride.walkingMeters,
+                            settings.stride.runningMeters,
+                        ),
+                        onClick = { showStride = true },
+                    )
+                    SettingSwitch(
+                        title = "Voice cues",
+                        subtitle = "Spoken distance, pace and time cues during workouts.",
+                        checked = settings.audio.enabled,
+                        onCheckedChange = viewModel::setAudioEnabled,
+                    )
+                    if (settings.audio.enabled) {
+                        Text("Distance cue", style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(500, 1_000, 1_600, 5_000).forEach { distance ->
+                                FilterChip(
+                                    selected = settings.audio.cueDistanceMeters == distance,
+                                    onClick = { viewModel.setAudioDistance(distance) },
+                                    label = { Text(if (distance >= 1_000) "${distance / 1_000} km" else "$distance m") },
+                                )
+                            }
+                        }
+                        Text("Time cue", style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(5, 10, 15, 30).forEach { minutes ->
+                                FilterChip(
+                                    selected = settings.audio.cueIntervalMinutes == minutes,
+                                    onClick = { viewModel.setAudioInterval(minutes) },
+                                    label = { Text("$minutes min") },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                SettingsCard {
+                    SectionHeader(title = "Health")
+                    SettingsRow(
+                        icon = Icons.Rounded.HealthAndSafety,
+                        title = "Health Connect",
+                        subtitle = when (availability) {
+                            HealthAvailability.AVAILABLE -> "Sync workouts, steps, calories, routes, sleep and weight"
+                            HealthAvailability.UPDATE_REQUIRED -> "Health Connect needs an update"
+                            HealthAvailability.NOT_SUPPORTED -> "Not installed — tracking still works fully offline"
+                        },
+                        onClick = onOpenSync,
+                    )
+                    SettingSwitch(
+                        title = "Write to Health Connect",
+                        subtitle = if (syncMeta.lastSyncAt != null) {
+                            "Last sync ${UiFormat.dateTime(syncMeta.lastSyncAt!!)}"
+                        } else {
+                            "Off by default. Nothing leaves the device unless you enable it."
+                        },
+                        checked = settings.health.writeEnabled,
+                        onCheckedChange = viewModel::setWriteEnabled,
+                    )
+                }
+            }
+
+            item {
+                SettingsCard {
+                    SectionHeader(title = "Permissions")
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (missingPermissions.isEmpty()) {
+                            "All core permissions granted."
+                        } else {
+                            "Missing: ${missingPermissions.joinToString { it.substringAfterLast('.') }}"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (missingPermissions.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.error,
+                    )
+                    if (missingPermissions.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = { permissionLauncher.launch(missingPermissions.toTypedArray()) }) {
+                            Text("Grant missing permissions")
+                        }
+                    }
+                }
+            }
+
+            item {
+                SettingsCard {
+                    SectionHeader(title = "Battery and reliability")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.BatteryAlert, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (batteryIgnored) "Background restrictions relaxed" else "Battery optimisation is active",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                "Workouts hold a partial wake lock and a foreground service. Some OEMs still kill long sessions unless you exempt OpenTrack.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                        Uri.parse("package:${context.packageName}"),
+                                    ),
+                                )
+                            }.onFailure {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.parse("package:${context.packageName}"),
+                                    ),
+                                )
+                            }
+                            batteryIgnored = powerManager.isIgnoringBatteryOptimizations(context.packageName)
+                        }) { Text("Allow background") }
+                        OutlinedButton(onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.parse("package:${context.packageName}"),
+                                    ),
+                                )
+                            }
+                        }) { Text("OEM settings") }
+                    }
+                }
+            }
+
+            item {
+                SettingsCard {
+                    SectionHeader(title = "Offline maps")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Map, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "${"%.1f".format(cacheBytes / 1_048_576.0)} MB • $cacheFiles tiles",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                "osmdroid caches every viewed tile. Open a workout and tap “Cache offline” to save its route area.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = viewModel::refreshCacheStats) { Text("Refresh") }
+                        OutlinedButton(onClick = viewModel::clearMapCache) { Text("Clear cache") }
+                    }
+                }
+            }
+
+            item {
+                SettingsCard {
+                    SectionHeader(title = "Backup and export")
+                    if (busy) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Working…", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    SettingsRow(
+                        icon = Icons.Rounded.CloudUpload,
+                        title = "Full JSON backup",
+                        subtitle = "Everything, restorable. Includes settings and all raw track points.",
+                        onClick = { exportJson.launch("opentrack-backup-${java.time.LocalDate.now()}.json") },
+                    )
+                    SettingsRow(
+                        icon = Icons.Rounded.Download,
+                        title = "CSV + JSON archive",
+                        subtitle = "ZIP with workouts, daily, hydration, weight and sleep CSV plus a restorable backup.json.",
+                        onClick = { exportZip.launch("opentrack-backup-${java.time.LocalDate.now()}.zip") },
+                    )
+                    SettingsRow(
+                        icon = Icons.Rounded.Download,
+                        title = "Raw SQLite database",
+                        subtitle = "For advanced analysis. Checkpointed before copy.",
+                        onClick = { exportDb.launch("opentrack-raw-${java.time.LocalDate.now()}.sqlite") },
+                    )
+                    SettingsRow(
+                        icon = Icons.Rounded.Upload,
+                        title = "Restore backup",
+                        subtitle = "Accepts OpenTrack JSON or ZIP. Replaces local workouts and logs.",
+                        onClick = { restoreLauncher.launch(arrayOf("application/json", "application/zip", "application/octet-stream")) },
+                    )
+                    Text(
+                        "Exports are written wherever you choose through the system file picker. No cloud is involved.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            item {
+                SettingsCard {
+                    SectionHeader(title = "Data")
+                    SettingsRow(
+                        icon = Icons.Rounded.CloudDownload,
+                        title = "Wellness log",
+                        subtitle = "Hydration, weight and sleep",
+                        onClick = onOpenWellness,
+                    )
+                    SettingsRow(
+                        icon = Icons.Rounded.FitnessCenter,
+                        title = "Insights and records",
+                        subtitle = "Charts, goals and personal records",
+                        onClick = onOpenInsights,
+                    )
+                    SettingsRow(
+                        icon = Icons.Rounded.Sensors,
+                        title = "Pedometer",
+                        subtitle = stepState.message,
+                        onClick = viewModel::restartPedometer,
+                    )
+                    SettingsRow(
+                        icon = Icons.Rounded.DarkMode,
+                        title = "Replay onboarding",
+                        subtitle = "Walk through permissions and defaults again.",
+                        onClick = {
+                            viewModel.replayOnboarding()
+                            onReplayOnboarding()
+                        },
+                    )
+                }
+            }
+
+            item {
+                SettingsCard {
+                    SectionHeader(title = "About")
+                    Row(verticalAlignment = Alignment.Top) {
+                        Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text("OpenTrack Health ${viewModel.appVersion()}", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "A local-first health and workout tracker. No account, no analytics, no network requirement. " +
+                                    "Maps © OpenStreetMap contributors. Workout catalogue uses public MET values. " +
+                                    "Health Connect is optional and only syncs what you choose.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showProfile) {
+        ProfileDialog(
+            profile = settings.profile,
+            imperial = imperial,
+            onDismiss = { showProfile = false },
+            onSave = { name, heightCm, weightKg, age, sex, units ->
+                viewModel.updateProfileFields(name, heightCm, weightKg, age, sex, units)
+                showProfile = false
+            },
+        )
+    }
+
+    if (showGoals) {
+        GoalsDialog(
+            goals = settings.goals,
+            imperial = imperial,
+            onDismiss = { showGoals = false },
+            onSave = { goals ->
+                viewModel.updateGoals(goals)
+                showGoals = false
+            },
+        )
+    }
+
+    if (showStride) {
+        StrideDialog(
+            current = settings.stride,
+            onDismiss = { showStride = false },
+            onSave = { walking, running, manual ->
+                viewModel.setStride(walking, running, manual)
+                showStride = false
+            },
+        )
+    }
+
+    pendingRestore?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { pendingRestore = null },
+            title = { Text("Replace all local data?") },
+            text = {
+                Text(
+                    "Restoring will delete current workouts, tracks, daily totals, hydration, weight and sleep logs, " +
+                        "then import the selected backup. Settings are replaced too. Health Connect records are not deleted.",
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.restore(uri)
+                    pendingRestore = null
+                }) { Text("Restore") }
+            },
+            dismissButton = { TextButton(onClick = { pendingRestore = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp)) { content() }
+    }
+}
+
+@Composable
+private fun SettingSwitch(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun SettingsRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun ProfileDialog(
+    profile: UserProfile,
+    imperial: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String, Double, Double, Int, BiologicalSex, UnitSystem) -> Unit,
+) {
+    var name by remember { mutableStateOf(profile.displayName) }
+    var height by remember {
+        mutableStateOf("%.0f".format(if (imperial) UiFormat.cmToInches(profile.heightCm) else profile.heightCm))
+    }
+    var weight by remember { mutableStateOf("%.1f".format(UiFormat.weightValue(profile.weightKg, imperial))) }
+    var age by remember { mutableStateOf(profile.age.toString()) }
+    var sex by remember { mutableStateOf(profile.sex) }
+    var units by remember { mutableStateOf(profile.unitSystem) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val unitImperial = units == UnitSystem.IMPERIAL
+    val unitLabel = if (unitImperial) {
+        "Height (inches) / weight (pounds)"
+    } else {
+        "Height (cm) / weight (kg)"
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Profile") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 480.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Display name") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(unitLabel, style = MaterialTheme.typography.labelSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = height,
+                        onValueChange = { height = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("Height") },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = weight,
+                        onValueChange = { weight = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("Weight") },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                OutlinedTextField(
+                    value = age,
+                    onValueChange = { age = it.filter(Char::isDigit) },
+                    label = { Text("Age") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BiologicalSex.entries.forEach { option ->
+                        FilterChip(
+                            selected = sex == option,
+                            onClick = { sex = option },
+                            label = { Text(option.name.lowercase().replaceFirstChar(Char::uppercase)) },
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    UnitSystem.entries.forEach { option ->
+                        FilterChip(
+                            selected = units == option,
+                            onClick = {
+                                if (option == units) return@FilterChip
+                                // The typed numbers are in the old unit. Converting them on the
+                                // spot is the only way switching the chip does not silently
+                                // reinterpret 170 cm as 170 inches on save.
+                                val fromImperial = units == UnitSystem.IMPERIAL
+                                val toImperial = option == UnitSystem.IMPERIAL
+                                if (fromImperial != toImperial) {
+                                    height.toDoubleOrNull()?.let { typed ->
+                                        val cm = if (fromImperial) UiFormat.heightToCm(typed) else typed
+                                        height = "%.0f".format(if (toImperial) UiFormat.cmToInches(cm) else cm)
+                                    }
+                                    weight.toDoubleOrNull()?.let { typed ->
+                                        val kg = UiFormat.weightToKg(typed, fromImperial)
+                                        weight = "%.1f".format(UiFormat.weightValue(kg, toImperial))
+                                    }
+                                }
+                                units = option
+                            },
+                            label = { Text(option.name.lowercase().replaceFirstChar(Char::uppercase)) },
+                        )
+                    }
+                }
+                Text(
+                    "Height and weight refine calories and stride. Nothing is sent anywhere.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                // Falling back to a default here would silently rewrite a real profile because
+                // the user mistyped one character.
+                val heightValue = height.toDoubleOrNull()
+                val weightValue = weight.toDoubleOrNull()
+                val heightCm = heightValue?.let { if (unitImperial) UiFormat.heightToCm(it) else it }
+                val weightKg = weightValue?.let { UiFormat.weightToKg(it, unitImperial) }
+                val parsedAge = age.toIntOrNull()
+                when {
+                    heightCm == null || heightCm !in 90.0..250.0 -> error = "Enter a height between 90 and 250 cm"
+                    weightKg == null || weightKg !in 25.0..350.0 -> error = "Enter a realistic weight"
+                    parsedAge == null || parsedAge !in 13..120 -> error = "Enter an age between 13 and 120"
+                    else -> onSave(name.trim(), heightCm, weightKg, parsedAge, sex, units)
+                }
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun GoalsDialog(
+    goals: Goals,
+    imperial: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (Goals) -> Unit,
+) {
+    var steps by remember { mutableStateOf(goals.steps.toString()) }
+    var calories by remember { mutableStateOf(goals.activeCalories.toString()) }
+    var distance by remember {
+        mutableStateOf("%.1f".format(if (imperial) goals.distanceMeters / 1609.344 else goals.distanceMeters / 1000.0))
+    }
+    var minutes by remember { mutableStateOf(goals.activeMinutes.toString()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Daily goals") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = steps,
+                    onValueChange = { steps = it.filter(Char::isDigit) },
+                    label = { Text("Steps") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = calories,
+                    onValueChange = { calories = it.filter(Char::isDigit) },
+                    label = { Text("Active calories") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = distance,
+                    onValueChange = { distance = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                    label = { Text(if (imperial) "Distance (miles)" else "Distance (km)") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = minutes,
+                    onValueChange = { minutes = it.filter(Char::isDigit) },
+                    label = { Text("Active minutes") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val typedDistance = distance.toDoubleOrNull()
+                val meters = if (typedDistance == null) {
+                    goals.distanceMeters
+                } else {
+                    (typedDistance * if (imperial) 1609.344 else 1000.0).toInt()
+                }
+                onSave(
+                    Goals(
+                        steps = (steps.toIntOrNull() ?: goals.steps).coerceIn(500, 100_000),
+                        activeCalories = (calories.toIntOrNull() ?: goals.activeCalories).coerceIn(50, 10_000),
+                        distanceMeters = meters.coerceIn(500, 100_000),
+                        activeMinutes = (minutes.toIntOrNull() ?: goals.activeMinutes).coerceIn(5, 1_440),
+                    ),
+                )
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun StrideDialog(
+    current: com.opentrack.health.domain.model.StrideSettings,
+    onDismiss: () -> Unit,
+    onSave: (Double, Double, Boolean) -> Unit,
+) {
+    var walking by remember { mutableStateOf("%.2f".format(current.walkingMeters)) }
+    var running by remember { mutableStateOf("%.2f".format(current.runningMeters)) }
+    var manual by remember { mutableStateOf(current.manualOverride) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Stride calibration") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = walking,
+                    onValueChange = { walking = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                    label = { Text("Walking stride (metres)") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = running,
+                    onValueChange = { running = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                    label = { Text("Running stride (metres)") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Manual override", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "When off, validated GPS + pedometer workouts refine stride automatically.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = manual, onCheckedChange = { manual = it })
+                }
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val walk = walking.toDoubleOrNull()
+                val run = running.toDoubleOrNull()
+                when {
+                    walk == null || walk !in 0.4..1.2 -> error = "Walking stride must be 0.40–1.20 m"
+                    run == null || run !in 0.7..2.2 -> error = "Running stride must be 0.70–2.20 m"
+                    else -> onSave(walk, run, manual)
+                }
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+private fun BiologicalSex.label(): String = when (this) {
+    BiologicalSex.MALE -> "Male"
+    BiologicalSex.FEMALE -> "Female"
+    BiologicalSex.UNSPECIFIED -> "Unspecified"
+}

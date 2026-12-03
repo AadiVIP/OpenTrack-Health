@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OpenTrack Health</string>
+    <string name="widget_name">OpenTrack Today</string>
+    <string name="quick_workout_tile">OpenTrack Workout</string>
+    <string name="widget_description">Today\'s steps, active calories and goal progress.</string>
+    <string name="notification_channel_workout">Active workout</string>
+    <string name="notification_channel_detection">Workout detection</string>
+    <string name="notification_channel_sync">Health sync</string>
+    <string name="notification_channel_general">General</string>
+</resources>
