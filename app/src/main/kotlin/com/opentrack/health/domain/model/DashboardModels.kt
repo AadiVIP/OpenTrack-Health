@@ -1,8 +1,11 @@
 package com.opentrack.health.domain.model
 
+import androidx.compose.runtime.Immutable
+
 import com.opentrack.health.data.local.entity.WorkoutSessionEntity
 import java.time.LocalDate
 
+@Immutable
 data class DayTotals(
     val epochDay: Long,
     val date: LocalDate,
@@ -17,6 +20,7 @@ data class DayTotals(
     val workoutCount: Int,
 )
 
+@Immutable
 data class TodaySummary(
     val totals: DayTotals = DayTotals(
         epochDay = LocalDate.now().toEpochDay(),
@@ -55,6 +59,7 @@ data class WorkoutDetail(
     val route: List<RoutePointSummary>,
 )
 
+@Immutable
 data class RoutePointSummary(
     val timestampMs: Long,
     val latitude: Double,
@@ -62,8 +67,11 @@ data class RoutePointSummary(
     val altitudeM: Double?,
     val speedMps: Double,
     val cumulativeDistanceM: Double,
+    /** Horizontal GPS accuracy in metres, used to decide whether the altitude is trustworthy. */
+    val accuracyM: Double = 0.0,
 )
 
+@Immutable
 data class ChartPoint(
     val epochDay: Long,
     val label: String,
@@ -73,6 +81,7 @@ data class ChartPoint(
     val activeMinutes: Int,
 )
 
+@Immutable
 data class PersonalRecords(
     val longestDistanceM: Double = 0.0,
     val longestDurationMs: Long = 0,

@@ -190,6 +190,7 @@ class DetailViewModel @Inject constructor(
                     altitudeM = altitude,
                     speedMps = it.speedMps,
                     cumulativeDistanceM = it.cumulativeDistanceM,
+                    accuracyM = it.accuracyM,
                 ),
             )
         }

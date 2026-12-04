@@ -9,14 +9,18 @@ import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ElevationGainedRecord
 import androidx.health.connect.client.records.ExerciseRoute
+import androidx.health.connect.client.records.ExerciseLap
+import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeightRecord
 import androidx.health.connect.client.records.HydrationRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.SpeedRecord
+import androidx.health.connect.client.records.StepsCadenceRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -39,9 +43,12 @@ import com.opentrack.health.data.repository.CatalogRepository
 import com.opentrack.health.data.local.entity.WeightLogEntity
 import com.opentrack.health.domain.engine.CalorieAndStrideCalculator
 import com.opentrack.health.domain.engine.ExternalWeightReading
+import com.opentrack.health.domain.engine.RoutePointData
+import com.opentrack.health.domain.engine.WorkoutAnalyzer
 import com.opentrack.health.domain.engine.WeightAdoption
 import com.opentrack.health.domain.engine.WeightImportPolicy
 import com.opentrack.health.domain.model.AppSettings
+import com.opentrack.health.domain.model.UnitSystem
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -62,6 +69,12 @@ data class HealthPermissionState(
     val missing: Set<String>,
     /** Every grant currently held, so callers can test one permission without a second IPC. */
     val grantedPermissions: Set<String> = emptySet(),
+    /**
+     * True when every core write permission is held but the optional exercise-route grant is
+     * not. This is the "you are already connected, and there is one more thing" case: sync
+     * keeps working, the Sync screen offers to add routes, and onboarding is not re-opened.
+     */
+    val needsRoutePermission: Boolean = false,
 )
 
 data class ExternalWeightPullResult(
@@ -164,9 +177,12 @@ class HealthConnectRepository @Inject constructor(
 
     /**
      * Route permission is optional: a user may refuse it and still expect their workouts to
-     * sync. Requiring it would fail the entire sync for a cosmetic extra.
+     * sync. Requiring it would fail the entire sync for a cosmetic extra, and the periodic
+     * worker would then fail silently forever for anyone who declined it.
      */
     val requiredWritePermissions: Set<String> get() = writePermissions - HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE
+
+    val routePermission: String get() = HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE
 
     val allPermissions: Set<String> get() = writePermissions + readPermissions
 
@@ -181,9 +197,30 @@ class HealthConnectRepository @Inject constructor(
         }
         val client = clientOrNull() ?: return HealthPermissionState(false, false, allPermissions)
         val granted = runCatching { client.permissionController.getGrantedPermissions() }.getOrDefault(emptySet())
-        val needed = if (twoWay) allPermissions else requiredWritePermissions
+        val needed = if (twoWay) allPermissions else writePermissions
         val missing = needed - granted
-        return HealthPermissionState(true, missing.isEmpty(), missing, granted)
+        // `granted` deliberately reports the core set only. Route is a new, separately prompted
+        // permission, and folding it in would flip an already-connected user back to
+        // "not connected" and push them through onboarding again.
+        val coreMissing = requiredWritePermissions - granted
+        return HealthPermissionState(
+            available = true,
+            granted = coreMissing.isEmpty(),
+            missing = missing,
+            grantedPermissions = granted,
+            needsRoutePermission = coreMissing.isEmpty() && routePermission !in granted,
+        )
+    }
+
+    /**
+     * Forces every stored workout through the sync pipeline again.
+     *
+     * Bumping `healthConnectVersion` is what makes the next push a real write rather than a
+     * no-op, so a workout recorded before routes, laps, speed and elevation existed gains them
+     * retroactively. Returns the number of workouts queued.
+     */
+    suspend fun markAllWorkoutsForResync(): Int = withContext(Dispatchers.IO) {
+        workoutDao.bumpAllHealthConnectVersions(System.currentTimeMillis())
     }
 
     suspend fun grantedPermissions(): Set<String> {
@@ -268,19 +305,6 @@ class HealthConnectRepository @Inject constructor(
                         1L,
                     )
 
-                    if (bucket.steps > 0) {
-                        records += StepsRecord(
-                            startTime = dayStart,
-                            startZoneOffset = zoneOffset,
-                            endTime = dayEnd,
-                            endZoneOffset = zoneOffset,
-                            count = bucket.steps,
-                            metadata = Metadata.manualEntry(
-                                clientRecordId = HealthRecordIds.steps(epochDay),
-                                clientRecordVersion = dayVersion,
-                            ),
-                        )
-                    }
                     if (ambientDistance > 1.0) {
                         records += DistanceRecord(
                             startTime = dayStart,
@@ -325,36 +349,103 @@ class HealthConnectRepository @Inject constructor(
                     }
                 }
 
+                // Every companion record is gated by its own permission. A user who granted
+                // workouts but not routes still gets sessions, laps and calories; they just do
+                // not get a polyline they never agreed to publish.
                 val routeGranted = HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE in granted &&
                     settings.health.syncExerciseRoutes
+                val stepsGranted = HealthPermission.getWritePermission(StepsRecord::class) in granted
+                val cadenceGranted = HealthPermission.getWritePermission(StepsRecord::class) in granted
+                val speedGranted = HealthPermission.getWritePermission(SpeedRecord::class) in granted
+                val elevationGranted = HealthPermission.getWritePermission(ElevationGainedRecord::class) in granted
+                val device = Device(type = Device.TYPE_PHONE)
+                // Workout windows per day, so the day's passive step bucket can be published
+                // around them instead of over them. Sorted for a stable split.
+                val stepWorkoutsByDay = workoutsByDay.mapValues { (_, list) ->
+                    list.filter { it.countsSteps && it.steps > 0L && it.endTimeMs > it.startTimeMs }
+                        .map { it.startTimeMs to it.endTimeMs }
+                        .sortedBy { it.first }
+                }
+
                 for (session in workouts) {
                     val start = Instant.ofEpochMilli(session.startTimeMs)
                     val end = Instant.ofEpochMilli(session.endTimeMs)
+                    if (session.endTimeMs <= session.startTimeMs) continue
                     val startOffset = start.atZone(zone).offset
                     val endOffset = end.atZone(zone).offset
                     val version = maxOf(session.healthConnectVersion, 1L)
+                    val points = workoutDao.getPoints(session.id)
+                    val info = HealthSessionInfo(
+                        startTimeMs = session.startTimeMs,
+                        endTimeMs = session.endTimeMs,
+                        activeDurationMs = session.activeDurationMs,
+                        distanceM = session.distanceMeters,
+                        steps = session.steps,
+                        countsSteps = session.countsSteps,
+                        usesGps = session.usesGps,
+                        paused = session.autoPaused,
+                        elevationGainM = session.elevationGainM,
+                    )
+                    val splits = WorkoutAnalyzer.trim(
+                        points = points.map {
+                            RoutePointData(
+                                timestampMs = it.timestampMs,
+                                latitude = it.latitude,
+                                longitude = it.longitude,
+                                altitudeM = it.smoothedAltitudeM ?: it.altitudeM,
+                                accuracyM = it.accuracyM,
+                                speedMps = it.speedMps,
+                                segmentDistanceM = it.segmentDistanceM,
+                                cumulativeDistanceM = it.cumulativeDistanceM,
+                                cumulativeSteps = it.cumulativeSteps,
+                                activeElapsedMs = it.activeElapsedMs,
+                            )
+                        },
+                        trimStartMs = session.startTimeMs,
+                        trimEndMs = session.endTimeMs,
+                        splitMeters = if (settings.profile.unitSystem == UnitSystem.IMPERIAL) 1609.344 else 1_000.0,
+                    )?.splits.orEmpty()
+                    val payload = HealthWorkoutMapper.build(
+                        session = info,
+                        points = points.map {
+                            HealthTrackPoint(
+                                timestampMs = it.timestampMs,
+                                latitude = it.latitude,
+                                longitude = it.longitude,
+                                altitudeM = it.smoothedAltitudeM ?: it.altitudeM,
+                                accuracyM = it.accuracyM,
+                                speedMps = it.speedMps,
+                                cumulativeDistanceM = it.cumulativeDistanceM,
+                                cumulativeSteps = it.cumulativeSteps,
+                                activeElapsedMs = it.activeElapsedMs,
+                            )
+                        },
+                        splits = splits,
+                        routeGranted = routeGranted,
+                        stepsGranted = stepsGranted,
+                        cadenceGranted = cadenceGranted,
+                        speedGranted = speedGranted,
+                    )
+
                     var route: ExerciseRoute? = null
-                    if (routeGranted && session.usesGps) {
-                        val points = workoutDao.getPoints(session.id)
-                            .filter { it.timestampMs in session.startTimeMs..session.endTimeMs }
-                        if (points.size >= 2) {
-                            route = runCatching {
-                                ExerciseRoute(
-                                    points.map { p ->
-                                        ExerciseRoute.Location(
-                                            time = Instant.ofEpochMilli(p.timestampMs),
-                                            latitude = p.latitude,
-                                            longitude = p.longitude,
-                                            altitude = p.altitudeM?.let { Length.meters(it) },
-                                            horizontalAccuracy = Length.meters(p.accuracyM.toDouble()),
-                                            verticalAccuracy = null,
-                                        )
-                                    },
-                                )
-                            }.getOrNull()
-                            if (route == null) routeErrors++
-                        }
+                    if (payload.route.size >= 2) {
+                        route = runCatching {
+                            ExerciseRoute(
+                                payload.route.map { location ->
+                                    ExerciseRoute.Location(
+                                        time = Instant.ofEpochMilli(location.timeMs),
+                                        latitude = location.latitude,
+                                        longitude = location.longitude,
+                                        altitude = location.altitudeM?.let { Length.meters(it) },
+                                        horizontalAccuracy = location.horizontalAccuracyM?.let { Length.meters(it) },
+                                        verticalAccuracy = null,
+                                    )
+                                },
+                            )
+                        }.getOrNull()
+                        if (route == null) routeErrors++
                     }
+
                     records += ExerciseSessionRecord(
                         startTime = start,
                         startZoneOffset = startOffset,
@@ -365,8 +456,25 @@ class HealthConnectRepository @Inject constructor(
                         ),
                         title = session.workoutName,
                         notes = session.notes.ifBlank { null },
-                        segments = emptyList(),
-                        laps = emptyList(),
+                        // Segments are the active stretches only: a paused workout gets one per
+                        // contiguous run of points, so the receiver can tell "paused" from
+                        // "moving slowly".
+                        segments = payload.segments.map {
+                            ExerciseSegment(
+                                startTime = Instant.ofEpochMilli(it.startTimeMs),
+                                endTime = Instant.ofEpochMilli(it.endTimeMs),
+                                segmentType = ExerciseSegment.EXERCISE_SEGMENT_TYPE_UNKNOWN,
+                                repetitions = 0,
+                            )
+                        },
+                        // Laps come from the same 1 km / 1 mi splits the detail screen shows.
+                        laps = payload.laps.map {
+                            ExerciseLap(
+                                startTime = Instant.ofEpochMilli(it.startTimeMs),
+                                endTime = Instant.ofEpochMilli(it.endTimeMs),
+                                length = Length.meters(it.lengthM),
+                            )
+                        },
                         exerciseRoute = route,
                         metadata = Metadata.manualEntry(
                             clientRecordId = HealthRecordIds.workout(session.id),
@@ -393,7 +501,10 @@ class HealthConnectRepository @Inject constructor(
                             endTime = end,
                             endZoneOffset = endOffset,
                             energy = Energy.kilocalories(session.activeCalories),
-                            metadata = Metadata.manualEntry(
+                            // Actively recorded, because this was a live session, not a
+                            // post-hoc guess. The device tag lets Health Connect attribute it.
+                            metadata = Metadata.activelyRecorded(
+                                device = device,
                                 clientRecordId = HealthRecordIds.workoutActiveCalories(session.id),
                                 clientRecordVersion = version,
                             ),
@@ -406,40 +517,111 @@ class HealthConnectRepository @Inject constructor(
                             endTime = end,
                             endZoneOffset = endOffset,
                             energy = Energy.kilocalories(session.totalCalories),
-                            metadata = Metadata.manualEntry(
+                            metadata = Metadata.activelyRecorded(
+                                device = device,
                                 clientRecordId = HealthRecordIds.workoutTotalCalories(session.id),
                                 clientRecordVersion = version,
                             ),
                         )
                     }
-                    if (session.elevationGainM > 0.5) {
+                    if (elevationGranted && payload.elevationGainM > 0.0) {
                         records += ElevationGainedRecord(
                             startTime = start,
                             startZoneOffset = startOffset,
                             endTime = end,
                             endZoneOffset = endOffset,
-                            elevation = Length.meters(session.elevationGainM),
+                            elevation = Length.meters(payload.elevationGainM),
                             metadata = Metadata.manualEntry(
                                 clientRecordId = HealthRecordIds.workoutElevation(session.id),
                                 clientRecordVersion = version,
                             ),
                         )
                     }
-                    if (session.avgSpeedMps > 0.05) {
+                    if (speedGranted && payload.speedSamples.isNotEmpty()) {
                         records += SpeedRecord(
                             startTime = start,
                             startZoneOffset = startOffset,
                             endTime = end,
                             endZoneOffset = endOffset,
-                            samples = listOf(
+                            samples = payload.speedSamples.map {
                                 SpeedRecord.Sample(
-                                    time = end,
-                                    speed = Velocity.metersPerSecond(session.avgSpeedMps),
-                                ),
-                            ),
+                                    time = Instant.ofEpochMilli(it.timeMs),
+                                    speed = Velocity.metersPerSecond(it.value),
+                                )
+                            },
                             metadata = Metadata.manualEntry(
                                 clientRecordId = HealthRecordIds.workoutSpeed(session.id),
                                 clientRecordVersion = version,
+                            ),
+                        )
+                    }
+                    if (cadenceGranted && payload.cadenceSamples.isNotEmpty()) {
+                        records += StepsCadenceRecord(
+                            startTime = start,
+                            startZoneOffset = startOffset,
+                            endTime = end,
+                            endZoneOffset = endOffset,
+                            samples = payload.cadenceSamples.map {
+                                StepsCadenceRecord.Sample(
+                                    time = Instant.ofEpochMilli(it.timeMs),
+                                    rate = it.value,
+                                )
+                            },
+                            metadata = Metadata.manualEntry(
+                                clientRecordId = HealthRecordIds.workoutCadence(session.id),
+                                clientRecordVersion = version,
+                            ),
+                        )
+                    }
+                    if (stepsGranted) {
+                        payload.stepsWindows.forEach { window ->
+                            if (window.count <= 0L) return@forEach
+                            records += StepsRecord(
+                                startTime = Instant.ofEpochMilli(window.startTimeMs),
+                                startZoneOffset = Instant.ofEpochMilli(window.startTimeMs).atZone(zone).offset,
+                                endTime = Instant.ofEpochMilli(window.endTimeMs),
+                                endZoneOffset = Instant.ofEpochMilli(window.endTimeMs).atZone(zone).offset,
+                                count = window.count,
+                                metadata = Metadata.activelyRecorded(
+                                    device = device,
+                                    clientRecordId = HealthRecordIds.workoutSteps(session.id),
+                                    clientRecordVersion = version,
+                                ),
+                            )
+                        }
+                    }
+                }
+
+                // The day's passive steps, published around every workout window so nothing is
+                // counted twice: the workout owns its own window, and these records own the rest.
+                for (epochDay in fromDay..today.toEpochDay()) {
+                    val bucket = buckets[epochDay] ?: continue
+                    if (bucket.steps <= 0L) continue
+                    val windows = stepWorkoutsByDay[epochDay].orEmpty()
+                    val date = LocalDate.ofEpochDay(epochDay)
+                    val dayStart = date.atStartOfDay(zone).toInstant()
+                    val dayEnd = if (date == today) now else date.plusDays(1).atStartOfDay(zone).toInstant()
+                    val workoutStepTotal = workoutsByDay[epochDay].orEmpty()
+                        .filter { it.countsSteps }
+                        .sumOf { it.steps }
+                    val ambientSteps = (bucket.steps - workoutStepTotal).coerceAtLeast(0L)
+                    if (ambientSteps <= 0L) continue
+                    val pieces = HealthWorkoutMapper.splitPassiveBucket(
+                        bucketStartMs = dayStart.toEpochMilli(),
+                        bucketEndMs = dayEnd.toEpochMilli(),
+                        bucketSteps = ambientSteps,
+                        workouts = windows,
+                    )
+                    pieces.forEachIndexed { index, piece ->
+                        records += StepsRecord(
+                            startTime = Instant.ofEpochMilli(piece.startTimeMs),
+                            startZoneOffset = Instant.ofEpochMilli(piece.startTimeMs).atZone(zone).offset,
+                            endTime = Instant.ofEpochMilli(piece.endTimeMs),
+                            endZoneOffset = Instant.ofEpochMilli(piece.endTimeMs).atZone(zone).offset,
+                            count = piece.count,
+                            metadata = Metadata.manualEntry(
+                                clientRecordId = HealthRecordIds.stepsWindow(epochDay, index),
+                                clientRecordVersion = maxOf(piece.count, 1L),
                             ),
                         )
                     }

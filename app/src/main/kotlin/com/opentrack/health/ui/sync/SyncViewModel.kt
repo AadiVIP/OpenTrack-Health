@@ -54,6 +54,9 @@ class SyncViewModel @Inject constructor(
     /** Weight read is the one permission the import needs; surfaced so the UI can say so. */
     val weightReadPermission: String get() = repository.weightReadPermission
 
+    /** The separately-prompted route grant, for the "add routes to existing workouts" card. */
+    val routePermission: String get() = repository.routePermission
+
     val importingWeights = MutableStateFlow(false)
 
     fun setWeightImport(enabled: Boolean) {
@@ -135,6 +138,48 @@ class SyncViewModel @Inject constructor(
     fun updateHealth(transform: (HealthSettings) -> HealthSettings) {
         viewModelScope.launch {
             prefs.update { it.copy(health = transform(it.health)) }
+        }
+    }
+
+    /**
+     * Re-pushes every stored workout with its full payload.
+     *
+     * Workouts recorded before routes, laps, cadence, speed and cleaned elevation existed are
+     * already in Health Connect as bare sessions. Their versions are bumped here so the next
+     * sync is a real write, then the sync runs immediately rather than waiting for the worker.
+     */
+    fun resyncAllWorkouts() {
+        if (syncing.value) return
+        viewModelScope.launch {
+            syncing.value = true
+            try {
+                val queued = runCatching { repository.markAllWorkoutsForResync() }.getOrElse { 0 }
+                if (queued == 0) {
+                    lastResult.value = "There are no workouts to re-sync yet."
+                    return@launch
+                }
+                val current = prefs.current()
+                if (!current.health.writeEnabled) {
+                    lastResult.value =
+                        "$queued workout(s) queued. Enable \"Write workouts and daily totals\" to push them."
+                    return@launch
+                }
+                val result = repository.sync(
+                    trigger = "Re-sync all",
+                    twoWay = current.health.twoWaySync,
+                    isForeground = true,
+                )
+                lastResult.value = if (result.success) {
+                    "Re-synced $queued workout(s). ${result.message}"
+                } else {
+                    result.message
+                }
+            } catch (t: Throwable) {
+                lastResult.value = t.message ?: "Re-sync failed"
+            } finally {
+                syncing.value = false
+            }
+            refresh()
         }
     }
 

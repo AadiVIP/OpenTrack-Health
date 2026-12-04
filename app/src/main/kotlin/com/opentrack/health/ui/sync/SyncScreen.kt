@@ -1,8 +1,6 @@
 package com.opentrack.health.ui.sync
 
 import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,7 +37,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -203,6 +200,43 @@ fun SyncScreen(
                 }
             }
 
+            if (permissions.needsRoutePermission && settings.health.syncExerciseRoutes) {
+                item(key = "route-permission") {
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        ),
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(
+                                "Add GPS routes to your workouts",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "You are already connected. Granting exercise-route access lets OpenTrack attach the " +
+                                    "GPS track, lap splits and speed samples to each workout, so other apps can show " +
+                                    "the route instead of just the duration.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Button(onClick = {
+                                try {
+                                    permissionLauncher.launch(setOf(viewModel.routePermission))
+                                } catch (e: ActivityNotFoundException) {
+                                    notify("Health Connect permissions screen is unavailable")
+                                } catch (e: SecurityException) {
+                                    notify("Health Connect refused the permission request")
+                                }
+                            }) { Text("Allow routes") }
+                        }
+                    }
+                }
+            }
+
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -327,6 +361,22 @@ fun SyncScreen(
                         else MaterialTheme.colorScheme.error,
                     )
                 }
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = viewModel::resyncAllWorkouts,
+                    enabled = !syncing && availability == HealthAvailability.AVAILABLE,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Rounded.CloudSync, contentDescription = null, modifier = Modifier.width(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Re-sync all workouts")
+                }
+                Text(
+                    "Re-pushes every workout with its route, lap splits, speed, cadence and cleaned elevation gain. " +
+                        "Use it once after an update, or if a workout arrived in Health Connect without its route.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 lastResult?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                 }
@@ -349,7 +399,11 @@ fun SyncScreen(
                     )
                 }
             }
-            items(audit.size) { index ->
+            items(
+                count = audit.size,
+                key = { index -> audit[index].timestampMs.toString() + "_" + index },
+                contentType = { "sync-log" },
+            ) { index ->
                 val log = audit[index]
                 Card(
                     colors = CardDefaults.cardColors(

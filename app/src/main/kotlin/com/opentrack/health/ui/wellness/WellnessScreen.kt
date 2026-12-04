@@ -291,7 +291,7 @@ private fun HydrationTab(
             }
         }
         item { SectionHeader(title = "Today and recent") }
-        items(logs, key = { it.id }) { log ->
+        items(logs, key = { it.id }, contentType = { "water-log" }) { log ->
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             ) {
@@ -386,7 +386,7 @@ private fun WeightTab(
             }
         }
         item { SectionHeader(title = "Entries") }
-        items(logs, key = { it.id }) { log ->
+        items(logs, key = { it.id }, contentType = { "sleep-log" }) { log ->
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             ) {
@@ -474,7 +474,7 @@ private fun SleepTab(
             }
         }
         item { SectionHeader(title = "Sleep history") }
-        items(logs, key = { it.id }) { log ->
+        items(logs, key = { it.id }, contentType = { "weight-log" }) { log ->
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             ) {

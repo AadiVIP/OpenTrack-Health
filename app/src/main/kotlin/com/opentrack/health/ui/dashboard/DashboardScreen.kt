@@ -367,7 +367,7 @@ fun DashboardScreen(
                     }
                     val workouts = if (shortcuts.favorites.isNotEmpty()) shortcuts.favorites else shortcuts.recent
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(workouts, key = { it.id }) { workout ->
+                        items(workouts, key = { it.id }, contentType = { "recent-workout" }) { workout ->
                             QuickWorkoutCard(
                                 workout = workout,
                                 onStart = { viewModel.startWorkout(workout.id) { onOpenWorkout(workout.id) } },

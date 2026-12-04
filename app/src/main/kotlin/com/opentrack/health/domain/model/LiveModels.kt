@@ -1,5 +1,7 @@
 package com.opentrack.health.domain.model
 
+import androidx.compose.runtime.Immutable
+
 /** The explicit live GPS state machine shown in the workout UI and notification. */
 enum class LocationPhase {
     DISABLED,
@@ -24,6 +26,7 @@ enum class LocationPhase {
         }
 }
 
+@Immutable
 data class LocationState(
     val phase: LocationPhase = LocationPhase.DISABLED,
     val satellitesUsed: Int = 0,
@@ -68,8 +71,22 @@ data class LocationState(
     }
 }
 
-enum class DistanceSource { GPS, PEDOMETER, NONE, ESTIMATED_STEPS }
+enum class DistanceSource {
+    GPS,
+    PEDOMETER,
+    NONE,
+    ESTIMATED_STEPS;
 
+    /** Short, lowercase label for the "Distance • gps" line. */
+    fun displayName(): String = when (this) {
+        GPS -> "GPS"
+        PEDOMETER -> "pedometer"
+        ESTIMATED_STEPS -> "estimated steps"
+        NONE -> "waiting"
+    }
+}
+
+@Immutable
 data class LiveWorkoutState(
     val sessionId: String? = null,
     val workoutId: String = "",

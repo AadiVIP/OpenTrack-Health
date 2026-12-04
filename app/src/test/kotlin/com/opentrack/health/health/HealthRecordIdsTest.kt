@@ -31,6 +31,40 @@ class HealthRecordIdsTest {
     }
 
     @Test
+    fun workoutCompanionIdsAreAllDistinct() {
+        val id = "session-abc"
+        val ids = setOf(
+            HealthRecordIds.workout(id),
+            HealthRecordIds.workoutDistance(id),
+            HealthRecordIds.workoutActiveCalories(id),
+            HealthRecordIds.workoutTotalCalories(id),
+            HealthRecordIds.workoutElevation(id),
+            HealthRecordIds.workoutSpeed(id),
+            HealthRecordIds.workoutSteps(id),
+            HealthRecordIds.workoutCadence(id),
+        )
+        // Eight companion records for one workout must not collide, or the second write would
+        // overwrite the first.
+        assertThat(ids).hasSize(8)
+        ids.forEach { assertThat(it.length).isAtMost(HealthRecordIds.MAX_CLIENT_RECORD_ID) }
+    }
+
+    @Test
+    fun stepWindowZeroKeepsTheLegacyId() {
+        // A day already published as one record must be updated in place, not duplicated.
+        assertThat(HealthRecordIds.stepsWindow(19_786L, 0))
+            .isEqualTo(HealthRecordIds.steps(19_786L))
+    }
+
+    @Test
+    fun extraStepWindowsGetDistinctIds() {
+        val ids = (0..3).map { HealthRecordIds.stepsWindow(19_786L, it) }
+        assertThat(ids).hasSize(4)
+        assertThat(ids.toSet()).hasSize(4)
+        ids.forEach { assertThat(it.length).isAtMost(HealthRecordIds.MAX_CLIENT_RECORD_ID) }
+    }
+
+    @Test
     fun longIdsAreTruncatedWithStableHashWithinHealthConnectLimit() {
         val long = "x".repeat(120)
         val a = HealthRecordIds.workout(long)

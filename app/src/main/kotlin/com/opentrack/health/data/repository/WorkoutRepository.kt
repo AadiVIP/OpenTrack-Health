@@ -51,9 +51,10 @@ class WorkoutRepository @Inject constructor(
                         timestampMs = point.timestampMs,
                         latitude = point.latitude,
                         longitude = point.longitude,
-                        altitudeM = point.altitudeM,
+                        altitudeM = point.smoothedAltitudeM ?: point.altitudeM,
                         speedMps = point.speedMps,
                         cumulativeDistanceM = point.cumulativeDistanceM,
+                        accuracyM = point.accuracyM,
                     )
                 },
             )
@@ -66,7 +67,15 @@ class WorkoutRepository @Inject constructor(
         return WorkoutDetail(
             session = session,
             route = points.map {
-                RoutePointSummary(it.timestampMs, it.latitude, it.longitude, it.altitudeM, it.speedMps, it.cumulativeDistanceM)
+                RoutePointSummary(
+                    timestampMs = it.timestampMs,
+                    latitude = it.latitude,
+                    longitude = it.longitude,
+                    altitudeM = it.smoothedAltitudeM ?: it.altitudeM,
+                    speedMps = it.speedMps,
+                    cumulativeDistanceM = it.cumulativeDistanceM,
+                    accuracyM = it.accuracyM,
+                )
             },
         )
     }

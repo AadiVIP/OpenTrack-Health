@@ -1,7 +1,6 @@
 package com.opentrack.health.ui.detail
 
 import android.content.Intent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +41,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -72,6 +71,11 @@ import com.opentrack.health.domain.engine.RouteGeometry
 import com.opentrack.health.domain.model.ReliabilityTier
 import com.opentrack.health.domain.model.UnitSystem
 import com.opentrack.health.ui.common.UiFormat
+import com.opentrack.health.ui.components.MapScrimButton
+import com.opentrack.health.ui.components.MapScrimContentColor
+import com.opentrack.health.ui.components.MapScrimLabel
+import com.opentrack.health.ui.components.MapScrimLegend
+import com.opentrack.health.ui.components.MapScrimLegendBand
 import com.opentrack.health.ui.components.MetricTile
 import com.opentrack.health.ui.components.ReliabilityBadge
 import com.opentrack.health.ui.components.ReliabilityCard
@@ -276,81 +280,82 @@ fun DetailScreen(
             }
 
             if (analysis.mapPlan.rawPointCount >= 2) {
-                item {
+                item(key = "map") {
                     Card(shape = RoundedCornerShape(20.dp)) {
-                        Column {
+                        // The overlays float on the tiles rather than sitting under them, and
+                        // each one carries a dark scrim: on a bright OSM tile the old light-on-
+                        // light labels were unreadable in both themes.
+                        Box(Modifier.fillMaxWidth()) {
                             RouteMap(
                                 plan = analysis.mapPlan,
                                 onMapReady = { mapView = it },
                             )
-                            Row(
+                            MapScrimLabel(
+                                text = "${analysis.mapPlan.rawPointCount} GPS points",
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    "${analysis.mapPlan.rawPointCount} GPS points",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                OutlinedButton(
-                                    enabled = !caching && mapView != null,
-                                    onClick = {
-                                        val map = mapView ?: return@OutlinedButton
-                                        val bounds = analysis.mapPlan.bounds ?: return@OutlinedButton
-                                        if (!bounds.hasSpan) return@OutlinedButton
-                                        caching = true
-                                        runCatching {
-                                            val box = BoundingBox(
-                                                bounds.maxLatitude,
-                                                bounds.maxLongitude,
-                                                bounds.minLatitude,
-                                                bounds.minLongitude,
-                                            ).increaseByScale(1.4f)
-                                            // Without the callback the button stayed disabled on
-                                            // "Caching…" forever, because nothing ever cleared it.
-                                            CacheManager(map).downloadAreaAsync(
-                                                context,
-                                                box,
-                                                12,
-                                                16,
-                                                object : CacheManager.CacheManagerCallback {
-                                                    // osmdroid calls these on a worker thread; Compose
-                                                    // state must be written on the main thread.
-                                                    override fun onTaskComplete() {
-                                                        map.post { caching = false }
-                                                    }
+                                    .align(Alignment.TopStart)
+                                    .padding(10.dp),
+                            )
+                            MapScrimButton(
+                                text = if (caching) "Caching…" else "Cache offline",
+                                enabled = !caching && mapView != null,
+                                onClick = {
+                                    val map = mapView ?: return@MapScrimButton
+                                    val bounds = analysis.mapPlan.bounds ?: return@MapScrimButton
+                                    if (!bounds.hasSpan) return@MapScrimButton
+                                    caching = true
+                                    runCatching {
+                                        val box = BoundingBox(
+                                            bounds.maxLatitude,
+                                            bounds.maxLongitude,
+                                            bounds.minLatitude,
+                                            bounds.minLongitude,
+                                        ).increaseByScale(1.4f)
+                                        // Without the callback the button stayed disabled on
+                                        // "Caching…" forever, because nothing ever cleared it.
+                                        CacheManager(map).downloadAreaAsync(
+                                            context,
+                                            box,
+                                            12,
+                                            16,
+                                            object : CacheManager.CacheManagerCallback {
+                                                // osmdroid calls these on a worker thread; Compose
+                                                // state must be written on the main thread.
+                                                override fun onTaskComplete() {
+                                                    map.post { caching = false }
+                                                }
 
-                                                    override fun onTaskFailed(errors: Int) {
-                                                        map.post { caching = false }
-                                                    }
+                                                override fun onTaskFailed(errors: Int) {
+                                                    map.post { caching = false }
+                                                }
 
-                                                    override fun updateProgress(
-                                                        progress: Int,
-                                                        currentZoomLevel: Int,
-                                                        zoomMin: Int,
-                                                        zoomMax: Int,
-                                                    ) = Unit
+                                                override fun updateProgress(
+                                                    progress: Int,
+                                                    currentZoomLevel: Int,
+                                                    zoomMin: Int,
+                                                    zoomMax: Int,
+                                                ) = Unit
 
-                                                    override fun downloadStarted() = Unit
+                                                override fun downloadStarted() = Unit
 
-                                                    override fun setPossibleTilesInArea(total: Int) = Unit
-                                                },
-                                            )
-                                        }.onFailure {
-                                            caching = false
-                                        }
-                                    },
-                                ) {
-                                    Text(if (caching) "Caching…" else "Cache offline")
-                                }
-                            }
+                                                override fun setPossibleTilesInArea(total: Int) = Unit
+                                            },
+                                        )
+                                    }.onFailure {
+                                        caching = false
+                                    }
+                                },
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(10.dp),
+                            )
                             if (analysis.paceLegend.isNotEmpty()) {
                                 PaceLegend(
                                     bands = analysis.paceLegend,
                                     imperial = imperial,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(10.dp),
                                 )
                             }
                         }
@@ -641,36 +646,21 @@ fun DetailScreen(
 private fun PaceLegend(
     bands: List<RouteGeometry.PaceLegendEntry>,
     imperial: Boolean,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    // One scrim around the whole legend instead of five separate pills: a strip of five pills
+    // covers most of a 230 dp map, one strip covers a line.
+    MapScrimLegend(modifier = modifier) {
         bands.forEach { band ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(width = 14.dp, height = 4.dp)
-                        .background(paceColorFor(band.colorIndex), RoundedCornerShape(2.dp)),
-                )
-                Spacer(Modifier.width(3.dp))
-                Text(
-                    UiFormat.pace(band.minSecPerKm, imperial),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
+            MapScrimLegendBand(
+                color = paceColorFor(band.colorIndex),
+                label = UiFormat.pace(band.minSecPerKm, imperial),
+            )
         }
-        Spacer(Modifier.weight(1f))
         Text(
             "fast",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MapScrimContentColor,
             maxLines = 1,
             softWrap = false,
         )
@@ -704,7 +694,7 @@ private fun ReassignDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 LazyColumn(modifier = Modifier.heightIn(max = 380.dp)) {
-                    items(filtered.take(60), key = { it.id }) { workout ->
+                    items(filtered.take(60), key = { it.id }, contentType = { "compare-workout" }) { workout ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

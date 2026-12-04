@@ -27,7 +27,6 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material3.AlertDialog
@@ -45,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,7 +58,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.opentrack.health.domain.model.DistanceSource
 import com.opentrack.health.domain.model.LocationPhase
 import com.opentrack.health.domain.model.LocationState
 import com.opentrack.health.domain.model.UnitSystem
@@ -73,13 +72,15 @@ fun LiveWorkoutScreen(
     onClose: () -> Unit,
     onFinished: (String) -> Unit,
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    // Only the slices each section draws are collected here. The full 1 Hz state flow is never
+    // read at the root, so a tick cannot recompose the Scaffold or the whole list.
+    val header by viewModel.header.collectAsStateWithLifecycle()
     val completedId by viewModel.completedSessionId.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     var confirmStop by remember { mutableStateOf(false) }
 
     if (completedId != null) {
-        androidx.compose.runtime.LaunchedEffect(completedId) {
+        LaunchedEffect(completedId) {
             val finished = completedId ?: return@LaunchedEffect
             // Cleared before navigating: this screen is removed from the back stack by
             // onFinished, so any code after the navigation call may never run. A stale id would
@@ -95,14 +96,14 @@ fun LiveWorkoutScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(state.workoutName.ifBlank { "Active workout" }) },
+                title = { Text(header.workoutName.ifBlank { "Active workout" }) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
                         Icon(Icons.Rounded.Close, contentDescription = "Minimise workout")
                     }
                 },
                 actions = {
-                    if (state.autoStarted) {
+                    if (header.autoStarted) {
                         Text(
                             "AUTO",
                             style = MaterialTheme.typography.labelSmall,
@@ -110,12 +111,12 @@ fun LiveWorkoutScreen(
                             modifier = Modifier.padding(end = 12.dp),
                         )
                     }
-                    ReliabilityBadge(state.reliabilityTier, modifier = Modifier.padding(end = 8.dp))
+                    ReliabilityBadge(header.reliabilityTier, modifier = Modifier.padding(end = 8.dp))
                 },
             )
         },
     ) { padding ->
-        if (!state.running && completedId == null) {
+        if (!header.running && completedId == null) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -144,226 +145,88 @@ fun LiveWorkoutScreen(
             return@Scaffold
         }
 
-        val phaseColor = when (state.location.phase) {
-            LocationPhase.LOCKED -> MaterialTheme.colorScheme.primary
-            LocationPhase.ACQUIRING -> MaterialTheme.colorScheme.tertiary
-            LocationPhase.WEAK_PEDOMETER_FALLBACK -> MaterialTheme.colorScheme.secondary
-            LocationPhase.PRECISE_LOCATION_OFF -> MaterialTheme.colorScheme.error
-            LocationPhase.DISABLED -> MaterialTheme.colorScheme.error
-        }
-        val phaseIcon = when (state.location.phase) {
-            LocationPhase.LOCKED -> Icons.Rounded.GpsFixed
-            LocationPhase.ACQUIRING -> Icons.Rounded.GpsNotFixed
-            LocationPhase.WEAK_PEDOMETER_FALLBACK -> Icons.Rounded.GpsNotFixed
-            LocationPhase.PRECISE_LOCATION_OFF -> Icons.Rounded.GpsOff
-            LocationPhase.DISABLED -> Icons.Rounded.GpsOff
-        }
-
         LazyColumn(
             modifier = Modifier.padding(padding),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (state.paused) MaterialTheme.colorScheme.tertiaryContainer
-                        else MaterialTheme.colorScheme.primaryContainer,
-                    ),
-                    shape = RoundedCornerShape(24.dp),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            if (state.autoPaused) "Auto-paused" else if (state.paused) "Paused" else "Active",
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                        Text(
-                            UiFormat.duration(state.activeDurationMs),
-                            style = MaterialTheme.typography.displayMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            UiFormat.distance(state.distanceMeters, imperial),
-                            style = MaterialTheme.typography.headlineMedium,
-                        )
-                        Text(
-                            "Distance • ${state.distanceSource.displayName()}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (state.stepsEstimated) {
-                            Text(
-                                "Steps/distance estimated from cadence",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.tertiary,
-                            )
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        // Equal thirds rather than intrinsic widths: three stats measured on
-                        // their own content overflow the card as soon as the font scale rises.
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            LiveStat(
-                                label = "Pace",
-                                value = UiFormat.paceWithUnit(state.paceSecPerKm, imperial),
-                                modifier = Modifier.weight(1f),
-                            )
-                            LiveStat(
-                                label = "Cadence",
-                                value = "${state.cadenceSpm.toInt()} spm",
-                                modifier = Modifier.weight(1f),
-                            )
-                            LiveStat(
-                                label = "Speed",
-                                value = UiFormat.speed(state.speedMps, imperial),
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
+            // Each item collects only its own slice. A 1 Hz tick therefore invalidates this
+            // node and nothing above it: the Scaffold, the app bar and the list stay put.
+            item(key = "metrics", contentType = "live-metrics") {
+                val metrics by viewModel.metrics.collectAsStateWithLifecycle()
+                LiveMetricsCard(
+                    metrics = metrics,
+                    paused = header.paused,
+                    autoPaused = header.autoPaused,
+                    imperial = imperial,
+                )
             }
 
-            item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    shape = RoundedCornerShape(18.dp),
-                ) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
-                        Icon(phaseIcon, contentDescription = null, tint = phaseColor)
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                state.location.displayLabel(),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = phaseColor,
-                            )
-                            Text(
-                                "${state.location.satellitesLabel} • fix ${UiFormat.relativeAge(state.location.lastFixAgeMs)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            state.location.accuracyMeters?.let {
-                                Text(
-                                    "Accuracy ±${it.toInt()} m • ${state.gpsPoints} route points",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            if (state.location.needsPreciseLocation) {
-                                // The one failure mode that looks identical to a dead GPS chip:
-                                // Android 12+ grants "approximate" and GPS_PROVIDER then delivers
-                                // literally nothing. One tap fixes it, so offer the tap.
-                                Text(
-                                    "Android is only sharing approximate location, so GPS stays silent. " +
-                                        "Tap to allow precise location.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                Button(
-                                    onClick = {
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(
-                                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                                    Uri.parse("package:${context.packageName}"),
-                                                ),
-                                            )
-                                        }
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                ) { Text("Enable precise location", maxLines = 1, softWrap = false) }
-                            } else if (!state.location.providerEnabled) {
-                                Text(
-                                    "Location is turned off in system settings. Tracking continues with the pedometer.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                            } else if (!state.location.permissionGranted) {
-                                Text(
-                                    "Location permission is missing. Tracking continues with the pedometer.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                            } else if (state.location.source == LocationState.SOURCE_AWAITING_VISIBILITY) {
-                                // Android 14 refuses while-in-use location to a service that was
-                                // started from the background. This screen being on-screen is
-                                // exactly the moment the session gets promoted, so explain it.
-                                Text(
-                                    "This workout was detected in the background. GPS starts now that the app is open.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            state.sensorMessage?.let {
-                                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
-                            }
-                        }
-                    }
-                }
+            item(key = "location", contentType = "live-location") {
+                val location by viewModel.location.collectAsStateWithLifecycle()
+                val sensorMessage by viewModel.sensorMessage.collectAsStateWithLifecycle()
+                LiveLocationCard(
+                    location = location,
+                    sensorMessage = sensorMessage,
+                    context = context,
+                )
             }
 
-            item {
+            item(key = "calories", contentType = "live-calories") {
+                val metrics by viewModel.metrics.collectAsStateWithLifecycle()
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MetricTile(
                         icon = Icons.Rounded.LocalFireDepartment,
                         label = "Active kcal",
-                        value = UiFormat.calories(state.activeCalories),
+                        value = UiFormat.calories(metrics.activeCalories),
                         modifier = Modifier.weight(1f),
                         tint = MaterialTheme.colorScheme.error,
                     )
                     MetricTile(
                         icon = Icons.AutoMirrored.Rounded.DirectionsRun,
                         label = "Steps",
-                        value = UiFormat.steps(state.steps),
+                        value = UiFormat.steps(metrics.steps),
                         modifier = Modifier.weight(1f),
                         tint = MaterialTheme.colorScheme.secondary,
                     )
                 }
             }
-            item {
+
+            item(key = "elevation", contentType = "live-elevation") {
+                val metrics by viewModel.metrics.collectAsStateWithLifecycle()
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MetricTile(
                         icon = Icons.AutoMirrored.Rounded.TrendingUp,
                         label = "Elevation gain",
-                        value = UiFormat.elevation(state.elevationGainM, imperial),
+                        value = UiFormat.elevation(metrics.elevationGainM, imperial),
                         modifier = Modifier.weight(1f),
                     )
                     MetricTile(
                         icon = Icons.Rounded.Timer,
                         label = "Total kcal",
-                        value = UiFormat.calories(state.totalCalories),
+                        value = UiFormat.calories(metrics.totalCalories),
                         modifier = Modifier.weight(1f),
                         tint = MaterialTheme.colorScheme.tertiary,
                     )
                 }
             }
 
-            item {
+            item(key = "controls", contentType = "live-controls") {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
                         onClick = {
-                            if (state.paused) viewModel.resume() else viewModel.pause()
+                            if (header.paused) viewModel.resume() else viewModel.pause()
                         },
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp),
                     ) {
                         Icon(
-                            if (state.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                            if (header.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
                             contentDescription = null,
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(if (state.paused) "Resume" else "Pause")
+                        Text(if (header.paused) "Resume" else "Pause")
                     }
                     OutlinedButton(
                         onClick = { confirmStop = true },
@@ -379,7 +242,7 @@ fun LiveWorkoutScreen(
                 }
             }
 
-            item {
+            item(key = "footer", contentType = "live-footer") {
                 Text(
                     "Tracking is protected by a foreground service. You can close this screen and the workout keeps running.",
                     style = MaterialTheme.typography.labelSmall,
@@ -409,6 +272,186 @@ fun LiveWorkoutScreen(
     }
 }
 
+/**
+ * The headline card.
+ *
+ * Takes plain values rather than the whole state so Compose can skip it when nothing it draws
+ * changed; the caller collects [LiveMetrics] once, at this node.
+ */
+@Composable
+private fun LiveMetricsCard(
+    metrics: LiveMetrics,
+    paused: Boolean,
+    autoPaused: Boolean,
+    imperial: Boolean,
+) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (paused) MaterialTheme.colorScheme.tertiaryContainer
+            else MaterialTheme.colorScheme.primaryContainer,
+        ),
+        shape = RoundedCornerShape(24.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                if (autoPaused) "Auto-paused" else if (paused) "Paused" else "Active",
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Text(
+                UiFormat.duration(metrics.activeDurationMs),
+                style = MaterialTheme.typography.displayMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                UiFormat.distance(metrics.distanceMeters, imperial),
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            Text(
+                "Distance • ${metrics.distanceSourceLabel}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (metrics.stepsEstimated) {
+                Text(
+                    "Steps/distance estimated from cadence",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            // Equal thirds rather than intrinsic widths: three stats measured on their own
+            // content overflow the card as soon as the font scale rises.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                LiveStat(
+                    label = "Pace",
+                    value = UiFormat.paceWithUnit(metrics.paceSecPerKm, imperial),
+                    modifier = Modifier.weight(1f),
+                )
+                LiveStat(
+                    label = "Cadence",
+                    value = "${metrics.cadenceSpm.toInt()} spm",
+                    modifier = Modifier.weight(1f),
+                )
+                LiveStat(
+                    label = "Speed",
+                    value = UiFormat.speed(metrics.speedMps, imperial),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/** The GPS status card. Its own subscription, so a 1 Hz tick only redraws this card. */
+@Composable
+private fun LiveLocationCard(
+    location: LocationState,
+    sensorMessage: String?,
+    context: android.content.Context,
+) {
+    val phaseColor = when (location.phase) {
+        LocationPhase.LOCKED -> MaterialTheme.colorScheme.primary
+        LocationPhase.ACQUIRING -> MaterialTheme.colorScheme.tertiary
+        LocationPhase.WEAK_PEDOMETER_FALLBACK -> MaterialTheme.colorScheme.secondary
+        LocationPhase.PRECISE_LOCATION_OFF -> MaterialTheme.colorScheme.error
+        LocationPhase.DISABLED -> MaterialTheme.colorScheme.error
+    }
+    val phaseIcon = when (location.phase) {
+        LocationPhase.LOCKED -> Icons.Rounded.GpsFixed
+        LocationPhase.ACQUIRING -> Icons.Rounded.GpsNotFixed
+        LocationPhase.WEAK_PEDOMETER_FALLBACK -> Icons.Rounded.GpsNotFixed
+        LocationPhase.PRECISE_LOCATION_OFF -> Icons.Rounded.GpsOff
+        LocationPhase.DISABLED -> Icons.Rounded.GpsOff
+    }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = RoundedCornerShape(18.dp),
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
+            Icon(phaseIcon, contentDescription = null, tint = phaseColor)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    location.displayLabel(),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = phaseColor,
+                )
+                Text(
+                    "${location.satellitesLabel} • fix ${UiFormat.relativeAge(location.lastFixAgeMs)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                location.accuracyMeters?.let {
+                    Text(
+                        "Accuracy ±${it.toInt()} m",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (location.needsPreciseLocation) {
+                    // The one failure mode that looks identical to a dead GPS chip:
+                    // Android 12+ grants "approximate" and GPS_PROVIDER then delivers
+                    // literally nothing. One tap fixes it, so offer the tap.
+                    Text(
+                        "Android is only sharing approximate location, so GPS stays silent. " +
+                            "Tap to allow precise location.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Button(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.parse("package:${context.packageName}"),
+                                    ),
+                                )
+                            }
+                        },
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                    ) { Text("Enable precise location", maxLines = 1, softWrap = false) }
+                } else if (!location.providerEnabled) {
+                    Text(
+                        "Location is turned off in system settings. Tracking continues with the pedometer.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                } else if (!location.permissionGranted) {
+                    Text(
+                        "Location permission is missing. Tracking continues with the pedometer.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                } else if (location.source == LocationState.SOURCE_AWAITING_VISIBILITY) {
+                    // Android 14 refuses while-in-use location to a service that was
+                    // started from the background. This screen being on-screen is
+                    // exactly the moment the session gets promoted, so explain it.
+                    Text(
+                        "This workout was detected in the background. GPS starts now that the app is open.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                sensorMessage?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun LiveStat(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -430,11 +473,4 @@ private fun LiveStat(label: String, value: String, modifier: Modifier = Modifier
             overflow = TextOverflow.Ellipsis,
         )
     }
-}
-
-private fun DistanceSource.displayName(): String = when (this) {
-    DistanceSource.GPS -> "GPS"
-    DistanceSource.PEDOMETER -> "pedometer"
-    DistanceSource.ESTIMATED_STEPS -> "estimated steps"
-    DistanceSource.NONE -> "waiting"
 }

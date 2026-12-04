@@ -41,16 +41,16 @@ import com.opentrack.health.ui.sync.SyncScreen
 import com.opentrack.health.ui.wellness.WellnessScreen
 
 object Routes {
-    const val DASHBOARD = "dashboard"
-    const val CATALOG = "catalog"
-    const val HISTORY = "history"
-    const val INSIGHTS = "insights"
-    const val SETTINGS = "settings"
-    const val LIVE = "live"
-    const val DETAIL = "detail/{id}"
-    const val WELLNESS = "wellness"
-    const val SYNC = "sync"
-    const val SENSORS = "sensors"
+    const val DASHBOARD = TabNavigation.DASHBOARD
+    const val CATALOG = TabNavigation.CATALOG
+    const val HISTORY = TabNavigation.HISTORY
+    const val INSIGHTS = TabNavigation.INSIGHTS
+    const val SETTINGS = TabNavigation.SETTINGS
+    const val LIVE = TabNavigation.LIVE
+    const val DETAIL = TabNavigation.DETAIL
+    const val WELLNESS = TabNavigation.WELLNESS
+    const val SYNC = TabNavigation.SYNC
+    const val SENSORS = TabNavigation.SENSORS
 
     fun detail(id: String): String = "detail/$id"
 }
@@ -62,11 +62,11 @@ private data class TopLevelDestination(
 )
 
 private val topLevelDestinations = listOf(
-    TopLevelDestination(Routes.DASHBOARD, "Today", Icons.Rounded.Home),
-    TopLevelDestination(Routes.CATALOG, "Workouts", Icons.Rounded.SportsGymnastics),
-    TopLevelDestination(Routes.HISTORY, "History", Icons.Rounded.History),
-    TopLevelDestination(Routes.INSIGHTS, "Insights", Icons.Rounded.Insights),
-    TopLevelDestination(Routes.SETTINGS, "Settings", Icons.Rounded.Settings),
+    TopLevelDestination(TabNavigation.DASHBOARD, "Today", Icons.Rounded.Home),
+    TopLevelDestination(TabNavigation.CATALOG, "Workouts", Icons.Rounded.SportsGymnastics),
+    TopLevelDestination(TabNavigation.HISTORY, "History", Icons.Rounded.History),
+    TopLevelDestination(TabNavigation.INSIGHTS, "Insights", Icons.Rounded.Insights),
+    TopLevelDestination(TabNavigation.SETTINGS, "Settings", Icons.Rounded.Settings),
 )
 
 @Composable
@@ -84,7 +84,11 @@ fun AppNavHost(
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val showBottomBar = topLevelDestinations.any { it.route == currentRoute }
+    // A nested route still belongs to a tab (Wellness to Today, Sync to Settings), so the bar
+    // stays visible and the owning tab stays highlighted. Otherwise tapping the tab you were
+    // already in did nothing at all, which is the bug this fixes.
+    val currentTab = TabNavigation.owningTab(currentRoute)
+    val showBottomBar = currentTab != null
 
     Scaffold(
         bottomBar = {
@@ -92,14 +96,43 @@ fun AppNavHost(
                 NavigationBar {
                     topLevelDestinations.forEach { destination ->
                         NavigationBarItem(
-                            selected = currentRoute == destination.route,
+                            selected = currentTab == destination.route,
                             onClick = {
-                                navController.navigate(destination.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
+                                when (TabNavigation.actionFor(currentRoute, destination.route)) {
+                                    // Already in this tab, possibly on a nested screen: pop back
+                                    // to the tab root. Without this the tap was a no-op and the
+                                    // only escape was the system back gesture.
+                                    TabAction.POP_TO_ROOT -> {
+                                        // Already at the tab root: nothing to pop, and calling
+                                        // navigate() here would rebuild the screen for no reason.
+                                        if (currentRoute != destination.route) {
+                                            val popped = navController.popBackStack(
+                                                destination.route,
+                                                inclusive = false,
+                                            )
+                                            // A tab root that was never on the stack (deep link)
+                                            // still needs a real navigation, otherwise the tap
+                                            // does nothing at all.
+                                            if (!popped) {
+                                                navController.navigate(destination.route) {
+                                                    popUpTo(navController.graph.findStartDestination().id) {
+                                                        saveState = true
+                                                    }
+                                                    launchSingleTop = true
+                                                    restoreState = true
+                                                }
+                                            }
+                                        }
                                     }
-                                    launchSingleTop = true
-                                    restoreState = true
+                                    TabAction.SELECT -> {
+                                        navController.navigate(destination.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    }
                                 }
                             },
                             icon = { Icon(destination.icon, contentDescription = null) },
@@ -132,7 +165,12 @@ fun AppNavHost(
         ) {
             composable(Routes.DASHBOARD) {
                 DashboardScreen(
-                    onOpenCatalog = { navController.navigate(Routes.CATALOG) },
+                    // The top-right "Workout" button switches to the Workouts tab rather than
+                    // pushing the picker on top of Today. Pushing it left the back stack with
+                    // [dashboard, catalog] while the bar highlighted Workouts, so tapping Today
+                    // afterwards was a no-op; switching tabs keeps the bar and the screen in
+                    // agreement and makes Today reachable again with one tap.
+                    onOpenCatalog = { navController.navigateToTab(Routes.CATALOG) },
                     onOpenHistory = { navController.navigate(Routes.HISTORY) },
                     onOpenWellness = { navController.navigate(Routes.WELLNESS) },
                     onOpenInsights = { navController.navigate(Routes.INSIGHTS) },
@@ -153,16 +191,16 @@ fun AppNavHost(
             }
             composable(Routes.INSIGHTS) {
                 InsightsScreen(
-                    onOpenHistory = { navController.navigate(Routes.HISTORY) },
+                    onOpenHistory = { navController.navigateToTab(Routes.HISTORY) },
                 )
             }
             composable(Routes.SETTINGS) {
                 SettingsScreen(
-                    onBack = { navController.navigate(Routes.DASHBOARD) },
+                    onBack = { navController.navigateToTab(Routes.DASHBOARD) },
                     onOpenSensors = { navController.navigate(Routes.SENSORS) },
                     onOpenSync = { navController.navigate(Routes.SYNC) },
                     onOpenWellness = { navController.navigate(Routes.WELLNESS) },
-                    onOpenInsights = { navController.navigate(Routes.INSIGHTS) },
+                    onOpenInsights = { navController.navigateToTab(Routes.INSIGHTS) },
                     onReplayOnboarding = {
                         navController.popBackStack(Routes.DASHBOARD, inclusive = false)
                     },
@@ -202,5 +240,19 @@ fun AppNavHost(
                 SensorsScreen(onBack = { navController.popBackStack() })
             }
         }
+    }
+}
+
+/**
+ * Cross-tab navigation that keeps the bottom bar honest.
+ *
+ * Switching tabs from inside another tab must replace the stack rather than stack tabs on top of
+ * each other, otherwise a few hops leave five tabs' worth of screens behind one back press.
+ */
+private fun NavHostController.navigateToTab(route: String) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
     }
 }

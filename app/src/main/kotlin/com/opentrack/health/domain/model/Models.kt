@@ -1,5 +1,6 @@
 package com.opentrack.health.domain.model
 
+import androidx.compose.runtime.Immutable
 import kotlin.math.roundToInt
 
 import kotlinx.serialization.SerialName
@@ -26,6 +27,7 @@ enum class ReliabilityTier {
         }
 }
 
+@Immutable
 @Serializable
 data class CatalogWorkout(
     val id: String,

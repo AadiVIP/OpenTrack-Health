@@ -138,7 +138,7 @@ fun CatalogScreen(
                     label = { ChipLabel("All") },
                 )
             }
-            items(categories, key = { it }) { category ->
+            items(categories, key = { it }, contentType = { "category-chip" }) { category ->
                 FilterChip(
                     selected = selectedCategory == category,
                     onClick = { viewModel.selectCategory(if (selectedCategory == category) null else category) },
@@ -161,7 +161,7 @@ fun CatalogScreen(
                     )
                 }
             }
-            items(workouts, key = { it.id }) { workout ->
+            items(workouts, key = { it.id }, contentType = { "catalog-workout" }) { workout ->
                 CatalogRow(
                     workout = workout,
                     favorite = favorites.contains(workout.id),

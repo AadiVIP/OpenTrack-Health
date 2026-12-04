@@ -28,7 +28,9 @@ captures/
 .DS_Store
 Thumbs.db
 
-# Signing material — never commit
+# Signing material — never commit. The keystore is regenerated per machine when absent;
+# keeping the file out of git is what stops a release key from leaking.
 *.jks
 *.keystore
 keystore.properties
+keystore/

@@ -47,6 +47,9 @@ object WorkoutAnalyzer {
     /** Anything shorter than this is a mis-tap, not a trim. Mirrored by the repository guard. */
     const val MIN_TRIM_WINDOW_MS = 15_000L
 
+    /** Net climb must clear this before any of it is credited. Shared with [ElevationFilter]. */
+    const val ELEVATION_DEADBAND_M = 3.5
+
     fun trim(
         points: List<RoutePointData>,
         trimStartMs: Long,
@@ -59,9 +62,27 @@ object WorkoutAnalyzer {
         if (selected.size < 2) return null
         if (selected.last().timestampMs - selected.first().timestampMs < MIN_TRIM_WINDOW_MS) return null
 
+        // Elevation is cleaned once for the whole selection, then the split loop only reads the
+        // smoothed values. The old code compared raw altitudes with a 1 m threshold, which is
+        // exactly how a flat walk accumulated 241 m: every 2 m jitter sample counted as a climb.
+        val elevationSamples = selected.map {
+            ElevationSample(
+                timestampMs = it.timestampMs,
+                altitudeM = it.altitudeM,
+                accuracyM = it.accuracyM,
+            )
+        }
+        val smoothedAltitudes = ElevationFilter.smooth(elevationSamples)
+        // The total is the streaming filter's own answer, so it matches what the live recording
+        // showed and what Health Connect will publish. The per-split deltas below are then scaled
+        // to sum to it exactly, which is what stops "the splits add up to 3 m more than the
+        // header" being a bug report.
+        val totalElevation = ElevationFilter.computeGain(elevationSamples)
         var distance = 0.0
         var elevation = 0.0
-        var elevationReference = selected.first().altitudeM
+        // The hysteresis reference is carried across splits so `sum(splits) == total` instead of
+        // each split restarting at zero and inventing a small climb of its own.
+        var elevationReference: Double? = smoothedAltitudes.firstOrNull { it != null }
         val splits = mutableListOf<WorkoutSplit>()
         var splitStartTs = selected.first().timestampMs
         var splitDistance = 0.0
@@ -79,14 +100,15 @@ object WorkoutAnalyzer {
             distance += segment
             splitDistance += segment
 
-            val alt = point.altitudeM
-            if (alt != null && elevationReference != null) {
-                val delta = alt - elevationReference!!
-                if (delta > 1.0) {
+            val alt = smoothedAltitudes[i]
+            val reference = elevationReference
+            if (alt != null && reference != null) {
+                val delta = alt - reference
+                if (delta >= ELEVATION_DEADBAND_M) {
                     elevation += delta
                     splitElevation += delta
                     elevationReference = alt
-                } else if (delta < -1.0) {
+                } else if (delta <= -ELEVATION_DEADBAND_M) {
                     elevationReference = alt
                 }
             } else if (alt != null) {
@@ -121,6 +143,20 @@ object WorkoutAnalyzer {
             )
         }
 
+        // Scale the split deltas so they sum to the authoritative total. The split loop walks the
+        // smoothed series with its own hysteresis reference and can drift by a metre or two from
+        // the streaming filter; scaling keeps "the parts add up to the whole" true without
+        // touching a single real climb.
+        val scaledSplits = when {
+            // The filter credited nothing overall, so no individual split may claim a climb.
+            totalElevation <= 0.0 -> splits.map { it.copy(elevationDeltaM = 0.0) }
+            elevation > 0.0 && elevation != totalElevation -> {
+                val factor = totalElevation / elevation
+                splits.map { it.copy(elevationDeltaM = it.elevationDeltaM * factor) }
+            }
+            else -> splits
+        }
+
         val activeDuration = (selected.last().activeElapsedMs - selected.first().activeElapsedMs)
             .takeIf { it > 0 }
             ?: (selected.last().timestampMs - selected.first().timestampMs)
@@ -132,10 +168,10 @@ object WorkoutAnalyzer {
             activeDurationMs = activeDuration,
             distanceM = distance,
             steps = steps,
-            elevationGainM = elevation,
+            elevationGainM = totalElevation,
             avgSpeedMps = if (durationSec > 0) distance / durationSec else 0.0,
             avgPaceSecPerKm = pace(activeDuration, distance),
-            splits = splits,
+            splits = scaledSplits,
             pointCount = selected.size,
         )
     }

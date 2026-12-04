@@ -36,6 +36,10 @@ interface WorkoutDao {
     @Query("SELECT * FROM workout_sessions WHERE healthConnectVersion >= 0 ORDER BY updatedAt ASC")
     suspend fun getUnsynced(): List<WorkoutSessionEntity>
 
+    /** Marks every session for a rewrite on the next sync, for "re-sync all workouts". */
+    @Query("UPDATE workout_sessions SET healthConnectVersion = healthConnectVersion + 1, updatedAt = :nowMs")
+    suspend fun bumpAllHealthConnectVersions(nowMs: Long): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSession(session: WorkoutSessionEntity)
 

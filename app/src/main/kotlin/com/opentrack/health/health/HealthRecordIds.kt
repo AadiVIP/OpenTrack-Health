@@ -10,7 +10,18 @@ import java.time.LocalDate
 object HealthRecordIds {
     const val PREFIX = "opentrack_"
 
-    fun steps(epochDay: Long): String = compose("steps_$epochDay")
+    fun steps(epochDay: Long): String = stepsWindow(epochDay, 0)
+
+    /**
+     * One piece of a day's passive step bucket.
+     *
+     * A day is published as one record when no workout interrupts it, and as several when a
+     * workout owns part of the day — the pieces must not overlap, or Health Connect counts the
+     * workout's steps twice. Index 0 keeps the original id so an existing single-record day is
+     * updated in place rather than duplicated.
+     */
+    fun stepsWindow(epochDay: Long, index: Int): String =
+        if (index == 0) compose("steps_$epochDay") else compose("steps_${epochDay}_$index")
     fun steps(date: LocalDate): String = steps(date.toEpochDay())
     fun ambientDistance(epochDay: Long): String = compose("distance_ambient_$epochDay")
     fun ambientCalories(epochDay: Long): String = compose("calories_active_ambient_$epochDay")
@@ -21,6 +32,8 @@ object HealthRecordIds {
     fun workoutTotalCalories(sessionId: String): String = compose("workout_total_calories_${sanitize(sessionId)}")
     fun workoutElevation(sessionId: String): String = compose("workout_elevation_${sanitize(sessionId)}")
     fun workoutSpeed(sessionId: String): String = compose("workout_speed_${sanitize(sessionId)}")
+    fun workoutSteps(sessionId: String): String = compose("workout_steps_${sanitize(sessionId)}")
+    fun workoutCadence(sessionId: String): String = compose("workout_cadence_${sanitize(sessionId)}")
     fun hydration(localId: String): String = compose("hydration_${sanitize(localId)}")
     fun weight(localId: String): String = compose("weight_${sanitize(localId)}")
     fun height(): String = compose("height_profile")

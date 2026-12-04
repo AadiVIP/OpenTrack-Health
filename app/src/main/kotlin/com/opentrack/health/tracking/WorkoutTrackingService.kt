@@ -69,7 +69,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
-import kotlin.math.pow
 import kotlin.math.roundToLong
 import kotlin.math.sqrt
 
@@ -784,7 +783,14 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
             lastAcceptedSpeedMps = point.speedMps
             lastAcceptedAltitudeM = point.smoothedAltitudeM ?: point.altitudeM
             if (!pressureAvailable) {
-                elevationTracker.add(point.smoothedAltitudeM ?: point.altitudeM, fromBarometer = false)
+                // GPS altitude only, and only with its own accuracy: the filter drops the cold-start
+                // cliff and the jitter that produced 241 m on a flat walk.
+                elevationTracker.add(
+                    altitudeM = point.smoothedAltitudeM ?: point.altitudeM,
+                    fromBarometer = false,
+                    timestampMs = point.timestampMs,
+                    horizontalAccuracyM = sample.accuracyM.toDouble(),
+                )
             }
             val trackEntity = WorkoutTrackPointEntity(
                 sessionId = sessionId,
@@ -894,7 +900,11 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
             }
             Sensor.TYPE_PRESSURE -> {
                 val altitude = ElevationTracker.pressureToAltitudeMeters(event.values[0])
-                elevationTracker.add(altitude, fromBarometer = true)
+                elevationTracker.add(
+                    altitudeM = altitude,
+                    fromBarometer = true,
+                    timestampMs = System.currentTimeMillis(),
+                )
             }
         }
     }
@@ -1049,13 +1059,19 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
     /**
      * Recomputes the FGS type from the current permissions, the workout and process visibility.
      *
-     * A background start (auto-detection) may only claim `location` on Android 14+ when the app
-     * holds ACCESS_BACKGROUND_LOCATION, and claiming `health` without a granted health
-     * permission throws. When neither is legal the service runs as `dataSync` and the pedometer
-     * keeps producing steps; opening the app promotes the session to `location`.
+     * The type is always a subset of `{health, location}` — never `dataSync`. Android 15 and 16
+     * cap a `dataSync` foreground service at six hours per 24, and a long walk that silently
+     * loses its foreground status mid-recording is worse than not starting at all. `health` and
+     * `location` have no such cap.
      *
-     * Once [locationTypeClaimed] is set the type is sticky: a running workout must not lose
-     * GPS because the user switched apps or locked the screen.
+     * A background start (auto-detection) may only claim `location` on Android 14+ when the app
+     * holds ACCESS_BACKGROUND_LOCATION, and claiming `health` without a granted health runtime
+     * permission throws. Opening the app promotes the session to `location`.
+     *
+     * Once [locationTypeClaimed] is set the type is sticky: a running workout must not lose GPS
+     * because the user switched apps or locked the screen.
+     *
+     * @return the type to claim, or 0 when neither is legal — see [canTrackWithoutForeground].
      */
     private fun currentForegroundServiceType(): Int {
         val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
@@ -1068,12 +1084,28 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
         } else if (fine && workout?.usesGps == true && mayClaimLocationNow()) {
             type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && activityGranted) {
-            // The health FGS type needs a granted health runtime permission.
+        if (activityGranted) {
+            // The health FGS type requires one of BODY_SENSORS, ACTIVITY_RECOGNITION or a
+            // health read/write grant. ACTIVITY_RECOGNITION is the one this app asks for anyway
+            // to read the step counter, so it is the gate that matters in practice.
             type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH
         }
-        if (type == 0) type = ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         return type
+    }
+
+    /**
+     * True when there is anything at all worth recording without a foreground service.
+     *
+     * With no location grant and no activity recognition the app can measure neither distance
+     * nor steps, so a session would be an empty wall-clock timer. That case stops cleanly and
+     * says why, instead of burning a `dataSync` slot it is not entitled to.
+     */
+    private fun canTrackWithoutForeground(): Boolean {
+        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        val activityGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) ==
+            PackageManager.PERMISSION_GRANTED
+        return fine || activityGranted
     }
 
     /** While-in-use location is only legal for a background start with background permission. */
@@ -1099,6 +1131,26 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
 
     private fun startForegroundWithNotification(notification: Notification) {
         val type = currentForegroundServiceType()
+        if (type == 0) {
+            // Nothing legal to claim. Starting anyway with `dataSync` would work for six hours
+            // and then be killed mid-workout, so be honest immediately instead.
+            if (!canTrackWithoutForeground()) {
+                sensorMessage = "Grant activity or location permission to record a workout"
+                publishState()
+                stopSelf()
+                return
+            }
+            // Still has a permission worth using; fall back to health, which the manifest
+            // declares and which has no runtime cap.
+            val healthOnly = ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH
+            runCatching {
+                ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, healthOnly)
+            }.onFailure {
+                sensorMessage = "Foreground service start failed: ${it.message}"
+                stopSelf()
+            }
+            return
+        }
         if (type and ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION != 0) locationTypeClaimed = true
         runCatching {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)

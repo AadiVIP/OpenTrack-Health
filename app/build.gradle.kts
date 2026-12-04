@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -6,6 +8,39 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
 }
+
+/**
+ * Release signing material, resolved without ever committing a password.
+ *
+ * Lookup order, first hit wins:
+ *  1. environment variables (CI, or a shell that exports them),
+ *  2. `keystore.properties` at the repo root (gitignored),
+ *  3. `local.properties` (gitignored, and where the SDK path already lives).
+ *
+ * The keystore file itself lives under `keystore/` and is gitignored by extension. Keeping the
+ * same key across builds is what lets an update install over the previous release; generating a
+ * fresh one per machine would force every user to uninstall first.
+ */
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+    val local = rootProject.file("local.properties")
+    if (local.exists()) local.inputStream().use { load(it) }
+}
+
+fun signingValue(env: String, key: String): String? =
+    System.getenv(env)?.takeIf { it.isNotBlank() }
+        ?: keystoreProperties.getProperty(key)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = signingValue("OPENTRACK_KEYSTORE", "opentrack.storeFile")
+    ?: "keystore/opentrack-release.jks"
+val releaseStorePassword = signingValue("OPENTRACK_KEYSTORE_PASSWORD", "opentrack.storePassword")
+val releaseKeyAlias = signingValue("OPENTRACK_KEY_ALIAS", "opentrack.keyAlias") ?: "opentrack"
+val releaseKeyPassword = signingValue("OPENTRACK_KEY_PASSWORD", "opentrack.keyPassword")
+val releaseKeystoreFile = rootProject.file(releaseStoreFile)
+val hasReleaseSigning = releaseKeystoreFile.exists() &&
+    !releaseStorePassword.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank()
 
 android {
     namespace = "com.opentrack.health"
@@ -22,14 +57,52 @@ android {
         vectorDrawables.useSupportLibrary = true
     }
 
+    // Declared before buildTypes on purpose: Gradle evaluates the android block top-down, and a
+    // `signingConfigs.getByName("release")` below would fail with "SigningConfig with name
+    // 'release' not found" if the config were created later in the file.
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                // Both schemes: v1 for anything below Android 7, v2/v3 for modern devices and
+                // for Play's key-rotation checks.
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }
         release {
-            isMinifyEnabled = false
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // R8 both shrinks and optimises. The debug APK is ~73 MB purely because
+            // material-icons-extended ships every icon; with minification the same app lands in
+            // the low tens of MB and starts faster, since R8 also removes the reflection paths
+            // the libraries only use in debug.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                // A missing keystore must not break `assembleDebug` or a CI smoke build. The
+                // release APK is then unsigned, which is a loud, obvious failure at install time
+                // rather than a confusing one at build time.
+                logger.warn(
+                    "Release keystore not found at ${releaseKeystoreFile.path}; the release APK will be unsigned.",
+                )
+                null
+            }
         }
     }
 
@@ -73,6 +146,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.service)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.splashscreen)
+    // Ships the baseline profile and installs it ahead-of-time, so the first cold start after an
+    // update is already compiled instead of being interpreted for the first few frames.
+    implementation(libs.androidx.profileinstaller)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

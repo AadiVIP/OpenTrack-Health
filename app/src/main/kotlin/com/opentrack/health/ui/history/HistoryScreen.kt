@@ -113,7 +113,7 @@ fun HistoryScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(sessions, key = { it.id }) { session ->
+                items(sessions, key = { it.id }, contentType = { "history-session" }) { session ->
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()

@@ -75,6 +75,63 @@ class WorkoutAnalyzerTest {
     }
 
     @Test
+    fun trimIgnoresTheColdStartAltitudeCliff() {
+        // The reported walk: a -105 m first fix, then ground level, then flat jitter. Under the
+        // old 1 m delta rule this produced 241 m of climb; the cleaned pipeline must produce
+        // essentially none.
+        val points = mutableListOf<RoutePointData>()
+        points.add(point(0, 0L, 0.0, elevation = -105.2))
+        for (i in 1..120) {
+            points.add(
+                point(
+                    index = i,
+                    timestamp = i * 2_000L,
+                    segment = 2.8,
+                    elevation = 8.1 + if (i % 2 == 0) 1.7 else -1.2,
+                ),
+            )
+        }
+        val summary = WorkoutAnalyzer.trim(points, 0L, 120 * 2_000L)!!
+
+        assertThat(summary.elevationGainM).isLessThan(5.0)
+    }
+
+    @Test
+    fun trimCountsARealClimb() {
+        // 1 200 points climbing 0.1 m every two seconds: 120 m over 40 minutes.
+        val points = (0..1_200).map { i ->
+            point(i, i * 2_000L, 2.8, elevation = 50.0 + i * 0.1)
+        }
+        val summary = WorkoutAnalyzer.trim(points, 0L, 1_200 * 2_000L)!!
+
+        assertThat(summary.elevationGainM).isAtLeast(80.0)
+        assertThat(summary.elevationGainM).isAtMost(125.0)
+    }
+
+    @Test
+    fun splitElevationSumsToTheTotal() {
+        // The hysteresis reference is carried across splits, so the parts add up to the whole
+        // instead of each split inventing a small climb of its own.
+        val points = (0..600).map { i ->
+            point(i, i * 2_000L, 5.0, elevation = 20.0 + i * 0.2)
+        }
+        val summary = WorkoutAnalyzer.trim(points, 0L, 600 * 2_000L, splitMeters = 1_000.0)!!
+
+        val splitSum = summary.splits.sumOf { it.elevationDeltaM }
+        assertThat(splitSum).isWithin(0.01).of(summary.elevationGainM)
+    }
+
+    @Test
+    fun flatSplitShowsNoClimb() {
+        val points = (0..300).map { i ->
+            point(i, i * 2_000L, 5.0, elevation = 40.0 + if (i % 2 == 0) 1.9 else -1.4)
+        }
+        val summary = WorkoutAnalyzer.trim(points, 0L, 300 * 2_000L, splitMeters = 1_000.0)!!
+
+        summary.splits.forEach { assertThat(it.elevationDeltaM).isLessThan(3.5) }
+    }
+
+    @Test
     fun paceFormatterHandlesZeroAndReasonableValues() {
         assertThat(WorkoutAnalyzer.formatDuration(3_725_000L)).isEqualTo("1:02:05")
         assertThat(WorkoutAnalyzer.formatDuration(65_000L)).isEqualTo("1:05")
