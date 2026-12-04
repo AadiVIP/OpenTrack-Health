@@ -51,6 +51,39 @@ class SyncViewModel @Inject constructor(
 
     val requiredPermissions: Set<String> get() = repository.allPermissions
 
+    /** Weight read is the one permission the import needs; surfaced so the UI can say so. */
+    val weightReadPermission: String get() = repository.weightReadPermission
+
+    val importingWeights = MutableStateFlow(false)
+
+    fun setWeightImport(enabled: Boolean) {
+        viewModelScope.launch {
+            prefs.update { it.copy(health = it.health.copy(syncWeightFromHealthConnect = enabled)) }
+            // The periodic job also carries the import, so its schedule follows the toggle.
+            scheduler.schedulePeriodic(prefs.current())
+            if (enabled && repository.weightReadPermission !in permissions.value.grantedPermissions) {
+                lastResult.value =
+                    "Grant Health Connect permissions to read weight from your scale."
+            }
+        }
+    }
+
+    fun importWeightsNow() {
+        if (importingWeights.value) return
+        viewModelScope.launch {
+            importingWeights.value = true
+            try {
+                val result = repository.pullExternalWeights(isForeground = true, fullWindow = true)
+                lastResult.value = result.message
+            } catch (t: Throwable) {
+                lastResult.value = t.message ?: "Weight import failed"
+            } finally {
+                importingWeights.value = false
+            }
+            refresh()
+        }
+    }
+
     init {
         refresh()
     }
@@ -121,7 +154,15 @@ class SyncViewModel @Inject constructor(
                     twoWay = current.health.twoWaySync,
                     isForeground = true,
                 )
-                lastResult.value = result.message
+                // The push result is the headline, but a weigh-in may have arrived too.
+                val weight = runCatching {
+                    repository.pullExternalWeights(isForeground = true)
+                }.getOrNull()
+                lastResult.value = if (weight != null && weight.success && weight.imported > 0) {
+                    "${result.message}. ${weight.message}"
+                } else {
+                    result.message
+                }
             } catch (t: Throwable) {
                 lastResult.value = t.message ?: "Sync failed"
             } finally {

@@ -17,7 +17,15 @@ data class HydrationLogEntity(
 )
 
 @Serializable
-@Entity(tableName = "weight_logs", indices = [Index("timestampMs")])
+@Entity(
+    tableName = "weight_logs",
+    indices = [
+        Index("timestampMs"),
+        // A weigh-in pulled from Health Connect is identified by the writing app plus that
+        // app's record id. Unique so a repeated pull updates the row instead of duplicating it.
+        Index(value = ["sourcePackage", "externalRecordId"], unique = true),
+    ],
+)
 data class WeightLogEntity(
     @PrimaryKey val id: String,
     val timestampMs: Long,
@@ -25,6 +33,10 @@ data class WeightLogEntity(
     val note: String = "",
     val healthConnectSyncedAt: Long? = null,
     val healthConnectVersion: Long = 0L,
+    /** Null for entries the user typed; the writing app's package for imported weigh-ins. */
+    val sourcePackage: String? = null,
+    /** The other app's record id. Null for entries the user typed. */
+    val externalRecordId: String? = null,
 )
 
 @Serializable

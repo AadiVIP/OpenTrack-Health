@@ -28,6 +28,7 @@ data class SyncMeta(
     val lastSuccessAt: Long? = null,
     val lastMessage: String = "",
     val lastSuccess: Boolean = true,
+    val lastWeightPullAt: Long? = null,
 )
 
 @Singleton
@@ -50,6 +51,7 @@ class UserPreferencesRepository @Inject constructor(
             lastSuccessAt = prefs[KEY_LAST_SUCCESS_AT],
             lastMessage = prefs[KEY_LAST_SYNC_MESSAGE].orEmpty(),
             lastSuccess = prefs[KEY_LAST_SYNC_SUCCESS] ?: true,
+            lastWeightPullAt = prefs[KEY_LAST_WEIGHT_PULL],
         )
     }.distinctUntilChanged()
 
@@ -82,6 +84,13 @@ class UserPreferencesRepository @Inject constructor(
         current.copy(recentWorkoutIds = recent.take(10))
     }
 
+    /** Wall-clock time of the last successful external weigh-in pull, used for throttling. */
+    suspend fun lastWeightPullAt(): Long = syncMeta.first().lastWeightPullAt ?: 0L
+
+    suspend fun recordWeightPull(atMs: Long = System.currentTimeMillis()) {
+        store.edit { prefs -> prefs[KEY_LAST_WEIGHT_PULL] = atMs }
+    }
+
     suspend fun recordSync(success: Boolean, message: String, atMs: Long = System.currentTimeMillis()) {
         store.edit { prefs ->
             prefs[KEY_LAST_SYNC_AT] = atMs
@@ -102,5 +111,6 @@ class UserPreferencesRepository @Inject constructor(
         val KEY_LAST_SUCCESS_AT = longPreferencesKey("last_sync_success_at")
         val KEY_LAST_SYNC_MESSAGE = stringPreferencesKey("last_sync_message")
         val KEY_LAST_SYNC_SUCCESS = booleanPreferencesKey("last_sync_success")
+        val KEY_LAST_WEIGHT_PULL = longPreferencesKey("last_weight_pull_at")
     }
 }

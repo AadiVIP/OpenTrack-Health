@@ -59,6 +59,10 @@ class OnboardingViewModel @Inject constructor(
                     age = age,
                     sex = sex,
                     unitSystem = units,
+                    // The user typed this weight moments ago. Without the stamp it would look
+                    // infinitely old, and the first Health Connect pull would replace it with
+                    // whatever stale reading the scale last wrote.
+                    weightUpdatedAtMs = System.currentTimeMillis(),
                 ),
             )
         }

@@ -19,11 +19,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.Favorite
@@ -60,9 +62,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.health.connect.client.PermissionController
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentrack.health.domain.model.BiologicalSex
 import com.opentrack.health.domain.model.UnitSystem
+import com.opentrack.health.ui.common.LocationPermissions
 import com.opentrack.health.ui.common.UiFormat
 import com.opentrack.health.health.HealthAvailability
 import com.opentrack.health.ui.components.InlineNote
@@ -78,6 +82,15 @@ fun OnboardingScreen(
     val finishing by viewModel.finishing.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var permissionTick by remember { mutableIntStateOf(0) }
+    // One scroll state per step. A shared state carried the previous step's offset into the
+    // next one, so arriving at Step 2 already scrolled past its "Permissions" headline and the
+    // text looked clipped. Keying the remember on the step gives every step a clean top.
+    val scrollState = remember(step) { ScrollState(0) }
+    val backgroundState = remember(permissionTick) {
+        LocationPermissions.backgroundState(context)
+    }
+    // Granting "Allow all the time" happens in system settings, so the result can only be read
+    // when the user comes back. Without this the badge stayed stale after a successful grant.
     var autoDetection by remember { mutableStateOf(true) }
     var playServices by remember { mutableStateOf(true) }
     var healthWrite by remember { mutableStateOf(false) }
@@ -86,6 +99,16 @@ fun OnboardingScreen(
             (context.getSystemService(PowerManager::class.java))
                 .isIgnoringBatteryOptimizations(context.packageName),
         )
+    }
+
+    // Battery exemption and "Allow all the time" are both granted from system settings, so the
+    // only moment either can be observed is on return. Without this the badge and the battery
+    // card kept showing the state from when onboarding was first opened.
+    LifecycleResumeEffect(Unit) {
+        batteryIgnored = context.getSystemService(PowerManager::class.java)
+            .isIgnoringBatteryOptimizations(context.packageName)
+        permissionTick++
+        onPauseOrDispose { }
     }
 
     var name by remember { mutableStateOf("") }
@@ -98,6 +121,31 @@ fun OnboardingScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { permissionTick++ }
+
+    // On Android 11+ requesting ACCESS_BACKGROUND_LOCATION through the normal permission
+    // contract is silently ignored, so the app's Location page is opened instead. Below 11 the
+    // runtime dialog can carry it, and the two-step rule is already satisfied because this
+    // launcher is only reachable once fine location is held.
+    val backgroundLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        permissionTick++
+    }
+
+    val openBackgroundLocationSettings: () -> Unit = {
+        val fineGranted = LocationPermissions.hasFineLocation(context)
+        if (!fineGranted) {
+            // Nothing to open yet: the OS hides the option until fine location is granted.
+            permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION))
+        } else {
+            backgroundLauncher.launch(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:${context.packageName}"),
+                ),
+            )
+        }
+    }
 
     val healthPermissionLauncher = rememberLauncherForActivityResult(
         PermissionController.createRequestPermissionResultContract(),
@@ -143,7 +191,7 @@ fun OnboardingScreen(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
@@ -164,8 +212,10 @@ fun OnboardingScreen(
                     )
                     1 -> PermissionsStep(
                         missing = missing,
+                        backgroundState = backgroundState,
                         batteryIgnored = batteryIgnored,
                         onGrant = { permissionLauncher.launch(missing.toTypedArray()) },
+                        onOpenBackgroundLocation = openBackgroundLocationSettings,
                         onOpenSettings = {
                             runCatching {
                                 context.startActivity(
@@ -403,13 +453,22 @@ private fun WelcomeStep(
 @Composable
 private fun PermissionsStep(
     missing: List<String>,
+    backgroundState: LocationPermissions.BackgroundState,
     batteryIgnored: Boolean,
     onGrant: () -> Unit,
+    onOpenBackgroundLocation: () -> Unit,
     onOpenSettings: () -> Unit,
     onBattery: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Permissions", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        // The line height is stated explicitly: with only a font size the first headline of a
+        // freshly shown step can lose its top when the scroll state settles on first layout.
+        Text(
+            "Permissions",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = 2.dp),
+        )
         Text(
             "OpenTrack is transparent about why each permission exists. Denying one disables only the matching feature.",
             style = MaterialTheme.typography.bodyMedium,
@@ -426,10 +485,6 @@ private fun PermissionsStep(
             "Notifications",
             "The live workout notification, detection prompts and sync status. Required for a foreground service on Android 13+.",
         )
-        InlineNote(
-            "For automatic workout start while the app is in the background, Android also needs location permission set to " +
-                "“Allow all the time”. If you prefer not to grant that, auto-detection falls back to a notification you can tap to start.",
-        )
         if (missing.isEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -439,7 +494,13 @@ private fun PermissionsStep(
         } else {
             Button(onClick = onGrant) { Text("Grant ${missing.size} permission(s)") }
         }
-        OutlinedButton(onClick = onOpenSettings) { Text("Open app settings (background location)") }
+
+        BackgroundLocationSection(
+            state = backgroundState,
+            onOpenBackgroundLocation = onOpenBackgroundLocation,
+            onOpenSettings = onOpenSettings,
+        )
+
         Spacer(Modifier.height(4.dp))
         Text("Battery optimisation", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(
@@ -448,11 +509,117 @@ private fun PermissionsStep(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (batteryIgnored) {
-            Text("Battery restrictions are relaxed.", color = MaterialTheme.colorScheme.primary)
-        } else {
-            Button(onClick = onBattery) { Text("Allow background activity") }
+        BatteryStatusSection(batteryIgnored = batteryIgnored, onBattery = onBattery)
+    }
+}
+
+/**
+ * Two-step background location. Android 11+ never offers "Allow all the time" in the runtime
+ * dialog, so the app walks the user to the Location settings page and reads the result back on
+ * resume rather than pretending a normal request covers it.
+ */
+@Composable
+private fun BackgroundLocationSection(
+    state: LocationPermissions.BackgroundState,
+    onOpenBackgroundLocation: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    when (state) {
+        LocationPermissions.BackgroundState.IMPLIED -> {
+            InlineNote(
+                "This Android version grants background location together with precise location, " +
+                    "so auto-detection can start workouts while the app is closed.",
+            )
         }
+        LocationPermissions.BackgroundState.GRANTED -> {
+            StatusBadge("Background location allowed")
+            Text(
+                "Auto-detection can start a workout while your phone is in your pocket. If you revoke " +
+                    "this later, detection falls back to a notification you tap to start.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        LocationPermissions.BackgroundState.NOT_GRANTED -> {
+            InlineNote(
+                "For automatic workout start while the app is in the background, location must be set to " +
+                    "“Allow all the time”. Android only offers that on a settings page, and only after " +
+                    "precise location is granted.",
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onOpenBackgroundLocation) { Text("Allow all the time") }
+                OutlinedButton(onClick = onOpenSettings) { Text("App settings") }
+            }
+            Text(
+                "Without it, auto-detection still works while the app is open.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        LocationPermissions.BackgroundState.BLOCKED_BY_FOREGROUND -> {
+            InlineNote(
+                "Background location can only be requested after precise location is granted. " +
+                    "Grant the core permissions above first.",
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusBadge(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(6.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/**
+ * Unrestricted reads as a success state, not a warning. The warning styling is reserved for the
+ * case that actually needs the user to act.
+ */
+@Composable
+private fun BatteryStatusSection(batteryIgnored: Boolean, onBattery: () -> Unit) {
+    if (batteryIgnored) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Rounded.BatteryFull,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                "Battery usage: Unrestricted",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Text(
+            "Long sessions and passive step counting will keep running.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(onClick = onBattery) { Text("Battery settings") }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Rounded.BatteryAlert,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                "Battery usage: Restricted / Optimised",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        Text(
+            "Android may pause a long workout or stop passive step counting. Exempting OpenTrack fixes that.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(onClick = onBattery) { Text("Allow background activity") }
     }
 }
 
@@ -531,9 +698,8 @@ private fun FinishStep(
                 }
             }
         }
-        if (!batteryIgnored) {
-            OutlinedButton(onClick = onBattery) { Text("Relax battery restrictions") }
-        }
+        BatteryStatusSection(batteryIgnored = batteryIgnored, onBattery = onBattery)
+        Spacer(Modifier.height(4.dp))
         InlineNote(
             "Everything you log is stored in a local SQLite database. You can export GPX, JSON, CSV and a raw database from Settings at any time.",
         )

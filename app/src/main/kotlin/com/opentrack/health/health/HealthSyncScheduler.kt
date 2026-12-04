@@ -35,7 +35,7 @@ class HealthSyncScheduler @Inject constructor(
     private val workManager get() = WorkManager.getInstance(context)
 
     fun schedulePeriodic(settings: AppSettings) {
-        if (!settings.health.writeEnabled) {
+        if (!settings.health.writeEnabled && !settings.health.syncWeightFromHealthConnect) {
             workManager.cancelUniqueWork(WORK_HEALTH_PERIODIC)
             return
         }
@@ -82,13 +82,18 @@ class HealthSyncWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val settings = runCatching { prefs.current() }.getOrNull() ?: return@withContext Result.success()
+        // Imported weigh-ins are pulled even when the write switch is off: reading another app's
+        // scale data and publishing our own are separate consents.
+        runCatching { healthConnectRepository.pullExternalWeights(isForeground = false) }
         if (!settings.health.writeEnabled) return@withContext Result.success()
-        val result = healthConnectRepository.sync(
+        healthConnectRepository.sync(
             trigger = if (runAttemptCount > 0) "Background retry" else "Background sync",
             twoWay = settings.health.twoWaySync,
             isForeground = false,
         )
-        if (result.success) Result.success() else Result.success()
+        // A failed sync is retried on the next period rather than burning retry budget; the
+        // audit log and the Sync screen both carry the reason.
+        Result.success()
     }
 }
 

@@ -31,7 +31,7 @@ import com.opentrack.health.data.local.entity.WorkoutTrackPointEntity
         SyncLogEntity::class,
         SensorBaselineEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -63,6 +63,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2)
+        /**
+         * v3 lets imported weigh-ins carry their origin. Rows written before this migration are
+         * all user entries or OpenTrack-pushed records, so both columns stay null for them.
+         * The unique index allows repeated NULLs in SQLite, so it imposes nothing on those rows.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE weight_logs ADD COLUMN sourcePackage TEXT")
+                db.execSQL("ALTER TABLE weight_logs ADD COLUMN externalRecordId TEXT")
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_weight_logs_sourcePackage_externalRecordId " +
+                        "ON weight_logs(sourcePackage, externalRecordId)",
+                )
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
     }
 }

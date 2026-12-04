@@ -69,20 +69,39 @@ class SettingsViewModel @Inject constructor(
     fun clearMessage() { message.value = null }
 
     fun updateProfile(profile: UserProfile) {
-        viewModelScope.launch { prefs.updateProfile(profile) }
+        viewModelScope.launch {
+            val current = prefs.current().profile
+            // Preserve the weight edit timestamp unless the weight itself is being changed here,
+            // so editing height or units does not invalidate a Health Connect import decision.
+            val weightChanged = kotlin.math.abs(current.weightKg - profile.weightKg) > 0.0001
+            prefs.updateProfile(
+                profile.copy(
+                    weightUpdatedAtMs = if (weightChanged) System.currentTimeMillis()
+                    else current.weightUpdatedAtMs,
+                ),
+            )
+        }
     }
 
     fun updateProfileFields(name: String, heightCm: Double, weightKg: Double, age: Int, sex: BiologicalSex, units: UnitSystem) {
-        updateProfile(
-            UserProfile(
-                displayName = name,
-                heightCm = heightCm,
-                weightKg = weightKg,
-                age = age,
-                sex = sex,
-                unitSystem = units,
-            ),
-        )
+        viewModelScope.launch {
+            val current = prefs.current().profile
+            // Only stamp the weight edit time when the number actually changed; saving an
+            // unrelated field must not make an old weigh-in look stale.
+            val weightChanged = kotlin.math.abs(current.weightKg - weightKg) > 0.0001
+            prefs.updateProfile(
+                UserProfile(
+                    displayName = name,
+                    heightCm = heightCm,
+                    weightKg = weightKg,
+                    age = age,
+                    sex = sex,
+                    unitSystem = units,
+                    weightUpdatedAtMs = if (weightChanged) System.currentTimeMillis()
+                    else current.weightUpdatedAtMs,
+                ),
+            )
+        }
     }
 
     fun updateGoals(goals: com.opentrack.health.domain.model.Goals) {

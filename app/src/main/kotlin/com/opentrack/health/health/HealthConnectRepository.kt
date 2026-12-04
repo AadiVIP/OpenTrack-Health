@@ -1,6 +1,7 @@
 package com.opentrack.health.health
 
 import android.content.Context
+import android.os.Build
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
@@ -35,13 +36,18 @@ import com.opentrack.health.data.local.entity.DailyStepBucketEntity
 import com.opentrack.health.data.local.entity.SyncLogEntity
 import com.opentrack.health.data.prefs.UserPreferencesRepository
 import com.opentrack.health.data.repository.CatalogRepository
+import com.opentrack.health.data.local.entity.WeightLogEntity
 import com.opentrack.health.domain.engine.CalorieAndStrideCalculator
+import com.opentrack.health.domain.engine.ExternalWeightReading
+import com.opentrack.health.domain.engine.WeightAdoption
+import com.opentrack.health.domain.engine.WeightImportPolicy
 import com.opentrack.health.domain.model.AppSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -51,7 +57,20 @@ import javax.inject.Singleton
 import kotlin.math.roundToLong
 
 enum class HealthAvailability { AVAILABLE, UPDATE_REQUIRED, NOT_SUPPORTED }
-data class HealthPermissionState(val available: Boolean, val granted: Boolean, val missing: Set<String>)
+data class HealthPermissionState(
+    val available: Boolean,
+    val granted: Boolean,
+    val missing: Set<String>,
+    /** Every grant currently held, so callers can test one permission without a second IPC. */
+    val grantedPermissions: Set<String> = emptySet(),
+)
+
+data class ExternalWeightPullResult(
+    val success: Boolean,
+    val imported: Int,
+    val profileUpdated: Boolean,
+    val message: String,
+)
 
 data class HealthSyncResult(
     val success: Boolean,
@@ -75,6 +94,21 @@ class HealthConnectRepository @Inject constructor(
     private val catalogRepository: CatalogRepository,
 ) {
     private val mutex = Mutex()
+
+    /**
+     * Separate from [mutex]: a throttled foreground pull fires on resume, while a periodic
+     * worker may be mid-push. Serialising them against each other would make one wait for the
+     * other for no reason, but two pulls must not race on the same unique index.
+     */
+    private val weightPullMutex = Mutex()
+
+    /** Imports carry a unique index on the origin record, so repeats upsert rather than add. */
+    private companion object {
+        const val FIRST_PULL_DAYS = 30L
+
+        /** Overlap so a weigh-in written just after a pull is not lost to clock skew. */
+        const val INCREMENTAL_OVERLAP_DAYS = 1L
+    }
 
     private fun clientOrNull(): HealthConnectClient? = runCatching {
         if (HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE) {
@@ -132,6 +166,11 @@ class HealthConnectRepository @Inject constructor(
 
     val allPermissions: Set<String> get() = writePermissions + readPermissions
 
+    /** Read-only grant set, used by the weight import which never writes. */
+    val readOnlyPermissions: Set<String> get() = readPermissions
+
+    val weightReadPermission: String get() = HealthPermission.getReadPermission(WeightRecord::class)
+
     suspend fun permissionState(twoWay: Boolean = true): HealthPermissionState {
         if (availability() != HealthAvailability.AVAILABLE) {
             return HealthPermissionState(false, false, allPermissions)
@@ -140,7 +179,7 @@ class HealthConnectRepository @Inject constructor(
         val granted = runCatching { client.permissionController.getGrantedPermissions() }.getOrDefault(emptySet())
         val needed = if (twoWay) allPermissions else requiredWritePermissions
         val missing = needed - granted
-        return HealthPermissionState(true, missing.isEmpty(), missing)
+        return HealthPermissionState(true, missing.isEmpty(), missing, granted)
     }
 
     suspend fun grantedPermissions(): Set<String> {
@@ -420,8 +459,12 @@ class HealthConnectRepository @Inject constructor(
                     )
                 }
 
+                // Defence in depth: imported weigh-ins already carry the hc_ prefix, and any
+                // row with a recorded origin is by definition not ours to publish.
                 val weights = weightDao.getAll().filter {
-                    !HealthRecordIds.localOnly(it.id) && it.timestampMs > started - 365L * 86_400_000L
+                    !HealthRecordIds.localOnly(it.id) &&
+                        it.sourcePackage == null &&
+                        it.timestampMs > started - 365L * 86_400_000L
                 }
                 for (log in weights) {
                     val instant = Instant.ofEpochMilli(log.timestampMs)
@@ -537,7 +580,7 @@ class HealthConnectRepository @Inject constructor(
                                 pulled++
                             }
                         }
-                        pulled += pullWeightAndSleep(client, zone, zoneOffset, now)
+                        pulled += pullSleepSessions(client, zone, zoneOffset, now)
                     }
                 }
 
@@ -562,7 +605,7 @@ class HealthConnectRepository @Inject constructor(
         }
     }
 
-    private suspend fun pullWeightAndSleep(
+    private suspend fun pullSleepSessions(
         client: HealthConnectClient,
         zone: ZoneId,
         zoneOffset: ZoneOffset,
@@ -570,33 +613,6 @@ class HealthConnectRepository @Inject constructor(
     ): Int {
         var count = 0
         val since = now.minusSeconds(90L * 86_400L)
-        runCatching {
-            client.readRecords(
-                ReadRecordsRequest(
-                    recordType = WeightRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(since, now),
-                    ascendingOrder = true,
-                ),
-            )
-        }.getOrNull()?.records?.forEach { record ->
-            if (record.metadata.dataOrigin.packageName == context.packageName) return@forEach
-            val id = "hc_weight_${record.metadata.id}"
-            val instant = record.time
-            val timeMs = instant.toEpochMilli()
-            val existing = weightDao.getAll().find { it.id == id }
-            if (existing == null) {
-                weightDao.upsert(
-                    com.opentrack.health.data.local.entity.WeightLogEntity(
-                        id = id,
-                        timestampMs = timeMs,
-                        weightKg = record.weight.inKilograms,
-                        note = "Imported from Health Connect",
-                        healthConnectSyncedAt = System.currentTimeMillis(),
-                    ),
-                )
-                count++
-            }
-        }
         runCatching {
             client.readRecords(
                 ReadRecordsRequest(
@@ -624,6 +640,192 @@ class HealthConnectRepository @Inject constructor(
             }
         }
         return count
+    }
+
+    /**
+     * Pulls weigh-ins that other apps (typically smart scales) wrote into Health Connect.
+     *
+     * Deliberately independent of the write path and of [sync]: it needs only the WeightRecord
+     * *read* permission, so a user who only wants their scale readings does not have to enable
+     * the write switch. It never pushes anything back.
+     *
+     * Nothing written here is ever returned to Health Connect. Imported rows carry the `hc_`
+     * id prefix, which [HealthRecordIds.localOnly] recognises, and the pusher skips them.
+     */
+    suspend fun pullExternalWeights(
+        isForeground: Boolean = true,
+        fullWindow: Boolean = false,
+    ): ExternalWeightPullResult = weightPullMutex.withLock {
+        val settings = prefs.current()
+        if (!settings.health.syncWeightFromHealthConnect) {
+            return@withLock ExternalWeightPullResult(
+                success = false,
+                imported = 0,
+                profileUpdated = false,
+                message = "Weight import from Health Connect is off",
+            )
+        }
+        if (availability() != HealthAvailability.AVAILABLE) {
+            return@withLock ExternalWeightPullResult(
+                success = false,
+                imported = 0,
+                profileUpdated = false,
+                message = "Health Connect is not available on this device",
+            )
+        }
+        val client = clientOrNull() ?: return@withLock ExternalWeightPullResult(
+            success = false,
+            imported = 0,
+            profileUpdated = false,
+            message = "Health Connect client could not be created",
+        )
+        val granted = grantedPermissions()
+        if (HealthPermission.getReadPermission(WeightRecord::class) !in granted) {
+            return@withLock ExternalWeightPullResult(
+                success = false,
+                imported = 0,
+                profileUpdated = false,
+                message = "Weight read permission is not granted",
+            )
+        }
+        // Only Android 15+ gates reads that happen while the app is not visible. On earlier
+        // releases the permission is not grantable at all, so demanding it there would disable
+        // a background pull that the OS would have allowed.
+        val backgroundReadRequired = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+        val canReadInBackground =
+            HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND in granted
+        if (!isForeground && backgroundReadRequired && !canReadInBackground) {
+            return@withLock ExternalWeightPullResult(
+                success = false,
+                imported = 0,
+                profileUpdated = false,
+                message = "Background Health Connect reads are not permitted",
+            )
+        }
+
+        val now = Instant.now()
+        val lastPullAt = prefs.lastWeightPullAt()
+        // A first pull looks back the whole window. After that the window starts just before
+        // the previous pull, so a scale that uploads late is still caught, while the read stays
+        // small. Never look back further than the first-pull window.
+        val floor = now.minus(Duration.ofDays(FIRST_PULL_DAYS))
+        val from = when {
+            fullWindow || lastPullAt <= 0L -> floor
+            else -> maxOf(
+                floor,
+                Instant.ofEpochMilli(lastPullAt).minus(Duration.ofDays(INCREMENTAL_OVERLAP_DAYS)),
+            )
+        }
+        val records = runCatching {
+            client.readRecords(
+                ReadRecordsRequest(
+                    recordType = WeightRecord::class,
+                    timeRangeFilter = TimeRangeFilter.between(from, now),
+                    ascendingOrder = true,
+                ),
+            ).records
+        }.getOrElse { throwable ->
+            return@withLock ExternalWeightPullResult(
+                success = false,
+                imported = 0,
+                profileUpdated = false,
+                message = "Reading weight records failed: ${throwable.message ?: throwable.javaClass.simpleName}",
+            )
+        }
+
+        val ownPackage = context.packageName
+        val readings = records
+            // Another app's record is the only kind we may adopt; our own would echo back.
+            .filter { it.metadata.dataOrigin.packageName != ownPackage }
+            .mapNotNull { record ->
+                val origin = record.metadata.dataOrigin.packageName
+                val recordId = record.metadata.id
+                if (origin.isBlank() || recordId.isBlank()) return@mapNotNull null
+                ExternalWeightReading(
+                    sourcePackage = origin,
+                    externalRecordId = recordId,
+                    timestampMs = record.time.toEpochMilli(),
+                    weightKg = record.weight.inKilograms,
+                )
+            }
+
+        var inserted = 0
+        var updated = 0
+        for (reading in WeightImportPolicy.newestFirst(readings)) {
+            if (!WeightImportPolicy.isPlausible(reading.weightKg)) continue
+            val id = WeightImportPolicy.localIdFor(reading.sourcePackage, reading.externalRecordId)
+            val existing = weightDao.findByExternal(reading.sourcePackage, reading.externalRecordId)
+            val entity = WeightLogEntity(
+                id = id,
+                timestampMs = reading.timestampMs,
+                weightKg = reading.weightKg,
+                note = "Imported from ${appLabel(reading.sourcePackage)}",
+                // Imported rows are already in Health Connect and must never be pushed back.
+                healthConnectSyncedAt = System.currentTimeMillis(),
+                healthConnectVersion = 0L,
+                sourcePackage = reading.sourcePackage,
+                externalRecordId = reading.externalRecordId,
+            )
+            if (existing == null) {
+                weightDao.upsert(entity)
+                inserted++
+            } else if (existing.weightKg != entity.weightKg || existing.timestampMs != entity.timestampMs) {
+                weightDao.upsert(entity)
+                updated++
+            }
+        }
+
+        val profileUpdated = adoptNewestWeightAsProfile(readings)
+
+        prefs.recordWeightPull(now.toEpochMilli())
+        val summary = buildString {
+            append("Imported ")
+            append(inserted)
+            if (updated > 0) append(" and refreshed $updated")
+            append(if (inserted == 1 && updated == 0) " weigh-in" else " weigh-ins")
+            append(" from Health Connect")
+            if (profileUpdated) append("; profile weight updated")
+        }
+        ExternalWeightPullResult(true, inserted + updated, profileUpdated, summary)
+    }
+
+    /** The writing app's display name, falling back to its package when it cannot be read. */
+    private fun appLabel(packageName: String): String = runCatching {
+        val info = context.packageManager.getApplicationInfo(packageName, 0)
+        context.packageManager.getApplicationLabel(info).toString()
+    }.getOrDefault(packageName)
+
+    /**
+     * Makes the newest external weigh-in the profile weight so BMR, active calories, BMI and the
+     * 30 ml/kg hydration goal all follow the scale.
+     *
+     * Only ever moves forward in time, and never during onboarding, where the user is still
+     * typing their own numbers.
+     */
+    private suspend fun adoptNewestWeightAsProfile(readings: List<ExternalWeightReading>): Boolean {
+        val settings = prefs.current()
+        if (!settings.onboardingComplete) return false
+        val current = settings.profile
+        val candidate = WeightImportPolicy.newestFirst(readings).firstOrNull { reading ->
+            WeightImportPolicy.evaluate(
+                reading = reading,
+                ownPackageName = context.packageName,
+                currentWeightUpdatedAtMs = current.weightUpdatedAtMs,
+            ) is WeightAdoption.Adopt
+        } ?: return false
+        // Advance the stamp even when the weight is unchanged, so the same reading is not
+        // re-evaluated on every resume.
+        if (kotlin.math.abs(candidate.weightKg - current.weightKg) < 0.001) {
+            prefs.updateProfile(current.copy(weightUpdatedAtMs = candidate.timestampMs))
+            return false
+        }
+        prefs.updateProfile(
+            current.copy(
+                weightKg = candidate.weightKg,
+                weightUpdatedAtMs = candidate.timestampMs,
+            ),
+        )
+        return true
     }
 
     private suspend fun fail(

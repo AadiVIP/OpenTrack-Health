@@ -76,6 +76,11 @@ data class UserProfile(
     val sex: BiologicalSex = BiologicalSex.UNSPECIFIED,
     val unitSystem: UnitSystem = UnitSystem.METRIC,
     val displayName: String = "",
+    /**
+     * When [weightKg] last changed. Health Connect imports compare against this so an old
+     * weigh-in from a smart scale can never overwrite a newer reading the user entered by hand.
+     */
+    val weightUpdatedAtMs: Long = 0L,
 ) {
     fun bmrMifflinStJeor(): Double = when (sex) {
         BiologicalSex.MALE -> 10 * weightKg + 6.25 * heightCm - 5 * age + 5
@@ -140,6 +145,11 @@ data class HealthSettings(
     val syncWeight: Boolean = true,
     val syncHydration: Boolean = true,
     val syncExerciseRoutes: Boolean = true,
+    /**
+     * Pull weigh-ins that other apps (smart scales) wrote into Health Connect and adopt the
+     * newest one as the profile weight. Gated on the WeightRecord read permission at runtime.
+     */
+    val syncWeightFromHealthConnect: Boolean = true,
 )
 
 @Serializable

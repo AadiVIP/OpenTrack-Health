@@ -61,7 +61,14 @@ class WeightRepository @Inject constructor(
             note = note,
         )
         dao.upsert(log)
-        prefs.updateProfile(prefs.current().profile.copy(weightKg = weightKg))
+        // Stamp the edit so a Health Connect import can tell this is newer than an old scale
+        // reading and leave it alone.
+        prefs.updateProfile(
+            prefs.current().profile.copy(
+                weightKg = weightKg,
+                weightUpdatedAtMs = atMs,
+            ),
+        )
         return log
     }
 

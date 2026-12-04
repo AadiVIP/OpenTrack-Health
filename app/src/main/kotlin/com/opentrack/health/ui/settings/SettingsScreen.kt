@@ -29,6 +29,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.BatteryFull
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DarkMode
@@ -81,6 +83,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentrack.health.domain.model.BiologicalSex
 import com.opentrack.health.domain.model.Goals
@@ -89,6 +92,7 @@ import com.opentrack.health.domain.model.ThemeMode
 import com.opentrack.health.domain.model.UnitSystem
 import com.opentrack.health.domain.model.UserProfile
 import com.opentrack.health.health.HealthAvailability
+import com.opentrack.health.ui.common.LocationPermissions
 import com.opentrack.health.ui.common.UiFormat
 import com.opentrack.health.ui.components.SectionHeader
 
@@ -116,6 +120,23 @@ fun SettingsScreen(
     val powerManager = remember { context.getSystemService(PowerManager::class.java) }
     var batteryIgnored by remember { mutableStateOf(powerManager.isIgnoringBatteryOptimizations(context.packageName)) }
     var permissionTick by remember { mutableIntStateOf(0) }
+    val backgroundState = remember(permissionTick) { LocationPermissions.backgroundState(context) }
+
+    // Both the battery exemption and background location are granted from system settings, so
+    // the only moment the app can notice the change is on return. Re-reading here is what makes
+    // the badge and the battery card correct without a restart.
+    LifecycleResumeEffect(Unit) {
+        batteryIgnored = powerManager.isIgnoringBatteryOptimizations(context.packageName)
+        permissionTick++
+        onPauseOrDispose { }
+    }
+
+    val backgroundLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        permissionTick++
+        batteryIgnored = powerManager.isIgnoringBatteryOptimizations(context.packageName)
+    }
 
     var showProfile by remember { mutableStateOf(false) }
     var showGoals by remember { mutableStateOf(false) }
@@ -129,6 +150,22 @@ fun SettingsScreen(
         permissionTick++
         batteryIgnored = powerManager.isIgnoringBatteryOptimizations(context.packageName)
     }
+
+    val openBackgroundLocationSettings: () -> Unit = {
+        if (!LocationPermissions.hasFineLocation(context)) {
+            permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION))
+        } else {
+            runCatching {
+                backgroundLauncher.launch(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:${context.packageName}"),
+                    ),
+                )
+            }
+        }
+    }
+
 
     val exportJson = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
@@ -201,6 +238,17 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            // BMI follows the profile weight, so an imported weigh-in moves it
+                            // without the user opening a dialog to look.
+                            val bmi = com.opentrack.health.domain.engine.CalorieAndStrideCalculator
+                                .bmi(settings.profile.weightKg, settings.profile.heightCm)
+                            if (bmi > 0.0) {
+                                Text(
+                                    "BMI %.1f".format(bmi),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                         OutlinedButton(onClick = { showProfile = true }) { Text("Edit") }
                     }
@@ -446,6 +494,57 @@ fun SettingsScreen(
                             Text("Grant missing permissions")
                         }
                     }
+
+                    Spacer(Modifier.height(12.dp))
+                    when (backgroundState) {
+                        LocationPermissions.BackgroundState.GRANTED -> {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    "Background location allowed",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Text(
+                                "Workout auto-detection can start a session while the app is closed.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        LocationPermissions.BackgroundState.IMPLIED -> {
+                            Text(
+                                "This Android version grants background location with precise location.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        LocationPermissions.BackgroundState.NOT_GRANTED -> {
+                            Text(
+                                "Location is set to “While using the app”. Auto-detection in the background " +
+                                    "needs “Allow all the time”, which Android only offers on a settings page.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(onClick = { openBackgroundLocationSettings() }) {
+                                Text("Allow background location")
+                            }
+                        }
+                        LocationPermissions.BackgroundState.BLOCKED_BY_FOREGROUND -> {
+                            Text(
+                                "Grant precise location first; Android hides “Allow all the time” until then.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -453,15 +552,31 @@ fun SettingsScreen(
                 SettingsCard {
                     SectionHeader(title = "Battery and reliability")
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.BatteryAlert, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+                        // An exemption is the good state, so it is drawn as one: a check in the
+                        // primary colour. The warning icon is reserved for the restricted case.
+                        Icon(
+                            if (batteryIgnored) Icons.Rounded.BatteryFull else Icons.Rounded.BatteryAlert,
+                            contentDescription = null,
+                            tint = if (batteryIgnored) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.error,
+                        )
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                if (batteryIgnored) "Background restrictions relaxed" else "Battery optimisation is active",
+                                if (batteryIgnored) "Battery usage: Unrestricted"
+                                else "Battery usage: Restricted / Optimised",
                                 style = MaterialTheme.typography.titleSmall,
+                                color = if (batteryIgnored) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.error,
                             )
                             Text(
-                                "Workouts hold a partial wake lock and a foreground service. Some OEMs still kill long sessions unless you exempt OpenTrack.",
+                                if (batteryIgnored) {
+                                    "Long sessions and passive step counting keep running. Android will not " +
+                                        "pause OpenTrack to save power."
+                                } else {
+                                    "Android may pause a long workout or stop passive step counting. Some OEMs " +
+                                        "kill sessions without this exemption."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -469,24 +584,28 @@ fun SettingsScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(
-                                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                        Uri.parse("package:${context.packageName}"),
-                                    ),
-                                )
-                            }.onFailure {
-                                context.startActivity(
-                                    Intent(
-                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                        Uri.parse("package:${context.packageName}"),
-                                    ),
-                                )
-                            }
-                            batteryIgnored = powerManager.isIgnoringBatteryOptimizations(context.packageName)
-                        }) { Text("Allow background") }
+                        if (!batteryIgnored) {
+                            Button(onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(
+                                            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                            Uri.parse("package:${context.packageName}"),
+                                        ),
+                                    )
+                                }.onFailure {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(
+                                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                Uri.parse("package:${context.packageName}"),
+                                            ),
+                                        )
+                                    }
+                                }
+                                batteryIgnored = powerManager.isIgnoringBatteryOptimizations(context.packageName)
+                            }) { Text("Allow background") }
+                        }
                         OutlinedButton(onClick = {
                             runCatching {
                                 context.startActivity(
@@ -496,7 +615,7 @@ fun SettingsScreen(
                                     ),
                                 )
                             }
-                        }) { Text("OEM settings") }
+                        }) { Text(if (batteryIgnored) "Battery settings" else "OEM settings") }
                     }
                 }
             }

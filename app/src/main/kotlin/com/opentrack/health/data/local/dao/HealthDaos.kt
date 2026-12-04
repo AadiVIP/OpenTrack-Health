@@ -83,8 +83,20 @@ interface WeightDao {
     @Query("SELECT * FROM weight_logs ORDER BY timestampMs DESC LIMIT 1")
     suspend fun latest(): WeightLogEntity?
 
+    @Query("SELECT * FROM weight_logs WHERE sourcePackage IS NOT NULL ORDER BY timestampMs DESC")
+    suspend fun imported(): List<WeightLogEntity>
+
+    @Query("SELECT * FROM weight_logs ORDER BY timestampMs ASC")
+    suspend fun allAscending(): List<WeightLogEntity>
+
+    @Query("SELECT * FROM weight_logs WHERE sourcePackage = :sourcePackage AND externalRecordId = :recordId LIMIT 1")
+    suspend fun findByExternal(sourcePackage: String, recordId: String): WeightLogEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(log: WeightLogEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(logs: List<WeightLogEntity>): List<Long>
 
     @Query("DELETE FROM weight_logs WHERE id = :id")
     suspend fun delete(id: String)

@@ -68,6 +68,10 @@ fun SyncScreen(
     val availability by viewModel.availability.collectAsStateWithLifecycle()
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
     val syncing by viewModel.syncing.collectAsStateWithLifecycle()
+    val importingWeights by viewModel.importingWeights.collectAsStateWithLifecycle()
+    // Derived from the collected permission state, so granting weight read in Health Connect and
+    // returning to this screen re-enables the button without a restart.
+    val weightReadGranted = viewModel.weightReadPermission in permissions.grantedPermissions
     val lastResult by viewModel.lastResult.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showDetail by remember { mutableStateOf<com.opentrack.health.data.local.entity.SyncLogEntity?>(null) }
@@ -228,6 +232,33 @@ fun SyncScreen(
                             checked = settings.health.syncHydration,
                             onCheckedChange = { value -> viewModel.updateHealth { it.copy(syncHydration = value) } },
                         )
+                        SettingSwitch(
+                            title = "Sync weight from Health Connect",
+                            subtitle = if (weightReadGranted) {
+                                "Adopt weigh-ins written by your smart scale. The newest reading also updates your profile weight, which drives calories, BMI and the hydration goal."
+                            } else {
+                                "Grant Health Connect weight read access above to import weigh-ins from your smart scale."
+                            },
+                            checked = settings.health.syncWeightFromHealthConnect,
+                            onCheckedChange = viewModel::setWeightImport,
+                        )
+                        if (settings.health.syncWeightFromHealthConnect) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                OutlinedButton(
+                                    onClick = viewModel::importWeightsNow,
+                                    enabled = !importingWeights && weightReadGranted,
+                                ) { Text(if (importingWeights) "Importing…" else "Import weigh-ins now") }
+                                Text(
+                                    "Imported weigh-ins are never written back to Health Connect.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                         SettingSwitch(
                             title = "Include exercise routes",
                             subtitle = "Attach the simplified GPS route to each workout. Requires route permission.",
