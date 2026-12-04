@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.health.connect.client.PermissionController
@@ -69,6 +70,8 @@ import com.opentrack.health.domain.model.UnitSystem
 import com.opentrack.health.ui.common.LocationPermissions
 import com.opentrack.health.ui.common.UiFormat
 import com.opentrack.health.health.HealthAvailability
+import com.opentrack.health.ui.components.ChipLabel
+import com.opentrack.health.ui.components.ChipRow
 import com.opentrack.health.ui.components.InlineNote
 
 @Composable
@@ -363,7 +366,7 @@ private fun WelcomeStep(
             "A GPS workout tracker, step counter, wellness log and Health Connect bridge built to work without an account or a network.",
             style = MaterialTheme.typography.bodyMedium,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChipRow {
             FeaturePill(Icons.Rounded.Lock, "Local first")
             FeaturePill(Icons.Rounded.Sensors, "Sensor fusion")
             FeaturePill(Icons.Rounded.Favorite, "No ads")
@@ -410,7 +413,7 @@ private fun WelcomeStep(
                 singleLine = true,
             )
             Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                ChipRow(horizontalSpacing = 4.dp) {
                     UnitSystem.entries.forEach { option ->
                         FilterChip(
                             selected = units == option,
@@ -432,16 +435,18 @@ private fun WelcomeStep(
                                 }
                                 onUnits(option)
                             },
-                            label = { Text(if (option == UnitSystem.METRIC) "Metric" else "Imperial") },
+                            label = {
+                                ChipLabel(if (option == UnitSystem.METRIC) "Metric" else "Imperial")
+                            },
                         )
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                ChipRow(horizontalSpacing = 4.dp) {
                     BiologicalSex.entries.forEach { option ->
                         FilterChip(
                             selected = sex == option,
                             onClick = { onSex(option) },
-                            label = { Text(option.name.take(1)) },
+                            label = { ChipLabel(option.name.take(1)) },
                         )
                     }
                 }
@@ -546,9 +551,13 @@ private fun BackgroundLocationSection(
                     "“Allow all the time”. Android only offers that on a settings page, and only after " +
                     "precise location is granted.",
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onOpenBackgroundLocation) { Text("Allow all the time") }
-                OutlinedButton(onClick = onOpenSettings) { Text("App settings") }
+            ChipRow {
+                Button(onClick = onOpenBackgroundLocation) {
+                    Text("Allow all the time", maxLines = 1, softWrap = false)
+                }
+                OutlinedButton(onClick = onOpenSettings) {
+                    Text("App settings", maxLines = 1, softWrap = false)
+                }
             }
             Text(
                 "Without it, auto-detection still works while the app is open.",
@@ -723,7 +732,13 @@ private fun FeaturePill(icon: androidx.compose.ui.graphics.vector.ImageVector, t
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(4.dp))
-        Text(text, style = MaterialTheme.typography.labelSmall)
+        Text(
+            text,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

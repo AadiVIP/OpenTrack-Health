@@ -3,6 +3,8 @@ package com.opentrack.health.ui.history
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,6 +40,7 @@ import com.opentrack.health.ui.components.EmptyState
 import com.opentrack.health.ui.components.MetricTile
 import com.opentrack.health.ui.components.ReliabilityBadge
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HistoryScreen(
     viewModel: HistoryViewModel = hiltViewModel(),
@@ -134,7 +137,12 @@ fun HistoryScreen(
                                 ReliabilityBadge(WorkoutTier.of(session.reliabilityTier))
                             }
                             Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            // Three readings, each measured on its own content. A large font
+                            // scale pushes the last one past the card edge.
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
                                 Text(
                                     UiFormat.distance(session.distanceMeters, imperial),
                                     style = MaterialTheme.typography.bodyMedium,

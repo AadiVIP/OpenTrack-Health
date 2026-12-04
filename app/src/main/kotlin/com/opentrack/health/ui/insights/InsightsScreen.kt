@@ -35,12 +35,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentrack.health.domain.model.Goals
 import com.opentrack.health.ui.common.UiFormat
+import com.opentrack.health.ui.components.ChipLabel
+import com.opentrack.health.ui.components.ChipRow
 import com.opentrack.health.ui.components.BarChart
 import com.opentrack.health.ui.components.SectionHeader
 
@@ -87,38 +90,38 @@ fun InsightsScreen(
         }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = range == 7, onClick = { viewModel.setRange(7) }, label = { Text("7 days") })
-                FilterChip(selected = range == 30, onClick = { viewModel.setRange(30) }, label = { Text("30 days") })
-                FilterChip(selected = range == 90, onClick = { viewModel.setRange(90) }, label = { Text("90 days") })
+            ChipRow {
+                FilterChip(selected = range == 7, onClick = { viewModel.setRange(7) }, label = { ChipLabel("7 days") })
+                FilterChip(selected = range == 30, onClick = { viewModel.setRange(30) }, label = { ChipLabel("30 days") })
+                FilterChip(selected = range == 90, onClick = { viewModel.setRange(90) }, label = { ChipLabel("90 days") })
             }
         }
 
         item {
             Card(shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(16.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // One wrapping group rather than two fixed halves: "Calories" and
+                    // "Active min" are the longest labels and previously forced a break.
+                    ChipRow {
                         FilterChip(
                             selected = metric == ChartMetric.STEPS,
                             onClick = { viewModel.setMetric(ChartMetric.STEPS) },
-                            label = { Text("Steps") },
+                            label = { ChipLabel("Steps") },
                         )
                         FilterChip(
                             selected = metric == ChartMetric.CALORIES,
                             onClick = { viewModel.setMetric(ChartMetric.CALORIES) },
-                            label = { Text("Calories") },
+                            label = { ChipLabel("Calories") },
                         )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(
                             selected = metric == ChartMetric.DISTANCE,
                             onClick = { viewModel.setMetric(ChartMetric.DISTANCE) },
-                            label = { Text("Distance") },
+                            label = { ChipLabel("Distance") },
                         )
                         FilterChip(
                             selected = metric == ChartMetric.MINUTES,
                             onClick = { viewModel.setMetric(ChartMetric.MINUTES) },
-                            label = { Text("Active min") },
+                            label = { ChipLabel("Active min") },
                         )
                     }
                     BarChart(
@@ -260,8 +263,21 @@ fun InsightsScreen(
 private fun GoalRow(label: String, value: String, goal: String, progress: Float) {
     Column {
         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            Text(label, style = MaterialTheme.typography.bodySmall)
-            Text("$value / $goal", style = MaterialTheme.typography.labelSmall)
+            Text(
+                label,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Text(
+                "$value / $goal",
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         Spacer(Modifier.height(4.dp))
         LinearProgressIndicator(
@@ -293,8 +309,22 @@ private fun RecordCard(
                 tint = MaterialTheme.colorScheme.primary,
             )
             Spacer(Modifier.height(5.dp))
-            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                value,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                title,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

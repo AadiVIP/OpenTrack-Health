@@ -10,11 +10,15 @@ import androidx.compose.material.icons.rounded.SportsGymnastics
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -99,7 +103,22 @@ fun AppNavHost(
                                 }
                             },
                             icon = { Icon(destination.icon, contentDescription = null) },
-                            label = { Text(destination.label) },
+                            label = {
+                                // Five tabs on a 360 dp screen at a raised font scale is tight.
+                                // Letting a label wrap split "Workouts" into "Workou/ts", so it
+                                // is pinned to one line with tighter tracking instead.
+                                Text(
+                                    text = destination.label,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        letterSpacing = 0.sp,
+                                        fontSize = 11.sp,
+                                    ),
+                                )
+                            },
                         )
                     }
                 }

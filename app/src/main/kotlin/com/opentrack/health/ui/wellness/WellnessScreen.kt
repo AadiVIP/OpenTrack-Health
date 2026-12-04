@@ -53,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentrack.health.ui.common.UiFormat
+import com.opentrack.health.ui.components.ChipLabel
+import com.opentrack.health.ui.components.ChipRow
 import com.opentrack.health.ui.components.DateTimeField
 import com.opentrack.health.ui.components.GoalRing
 import com.opentrack.health.ui.components.SectionHeader
@@ -274,9 +276,9 @@ private fun HydrationTab(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChipRow {
                         listOf(200, 250, 500).forEach {
-                            AssistChip(onClick = { onQuickAdd(it) }, label = { Text("+$it ml") })
+                            AssistChip(onClick = { onQuickAdd(it) }, label = { ChipLabel("+$it ml") })
                         }
                     }
                     Spacer(Modifier.height(8.dp))

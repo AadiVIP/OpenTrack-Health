@@ -3,6 +3,7 @@ package com.opentrack.health.ui.dashboard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -47,12 +48,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentrack.health.domain.model.CatalogWorkout
 import com.opentrack.health.domain.model.TodaySummary
 import com.opentrack.health.ui.common.UiFormat
+import com.opentrack.health.ui.components.ChipLabel
+import com.opentrack.health.ui.components.ChipRow
 import com.opentrack.health.ui.components.BarChart
 import com.opentrack.health.ui.components.GoalRing
 import com.opentrack.health.ui.components.MetricTile
@@ -151,27 +155,42 @@ fun DashboardScreen(
         item {
             Card(shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.padding(18.dp)) {
-                    Row(verticalAlignment = Alignment.Top) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Steps today", style = MaterialTheme.typography.labelLarge)
-                            Text(
-                                UiFormat.steps(summary.totals.steps),
-                                style = MaterialTheme.typography.displaySmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                "Goal ${UiFormat.steps(summary.goals.steps.toLong())} • ${(summary.progress(summary.totals.steps.toDouble(), summary.goals.steps.toDouble()) * 100).toInt()}%",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    BoxWithConstraints {
+                        // The step count is displaySmall (36 sp) beside a fixed 120 dp ring. On a
+                        // 320 dp phone at 1.3x scale the text column gets under 160 dp and
+                        // "12,345" no longer fits, so the ring shrinks with the viewport while
+                        // the number stays legible.
+                        val ringSize = if (maxWidth < 300.dp) 96.dp else 120.dp
+                        val stepStyle = if (maxWidth < 300.dp) {
+                            MaterialTheme.typography.headlineMedium
+                        } else {
+                            MaterialTheme.typography.displaySmall
+                        }
+                        Row(verticalAlignment = Alignment.Top) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Steps today", style = MaterialTheme.typography.labelLarge)
+                                Text(
+                                    UiFormat.steps(summary.totals.steps),
+                                    style = stepStyle,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    "Goal ${UiFormat.steps(summary.goals.steps.toLong())} • ${(summary.progress(summary.totals.steps.toDouble(), summary.goals.steps.toDouble()) * 100).toInt()}%",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            GoalRing(
+                                progress = summary.progress(summary.totals.steps.toDouble(), summary.goals.steps.toDouble()),
+                                centerTop = "${(summary.progress(summary.totals.steps.toDouble(), summary.goals.steps.toDouble()) * 100).toInt()}%",
+                                centerBottom = "of goal",
+                                modifier = Modifier.size(width = ringSize, height = ringSize),
+                                strokeWidth = 14f,
                             )
                         }
-                        GoalRing(
-                            progress = summary.progress(summary.totals.steps.toDouble(), summary.goals.steps.toDouble()),
-                            centerTop = "${(summary.progress(summary.totals.steps.toDouble(), summary.goals.steps.toDouble()) * 100).toInt()}%",
-                            centerBottom = "of goal",
-                            modifier = Modifier.size(width = 120.dp, height = 120.dp),
-                            strokeWidth = 14f,
-                        )
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -253,11 +272,11 @@ fun DashboardScreen(
                         TextButton(onClick = onOpenWellness) { Text("Details") }
                     }
                     Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChipRow {
                         listOf(200, 250, 500).forEach { amount ->
                             AssistChip(
                                 onClick = { viewModel.addWater(amount) },
-                                label = { Text("+$amount ml") },
+                                label = { ChipLabel("+$amount ml") },
                             )
                         }
                     }
@@ -279,8 +298,17 @@ fun DashboardScreen(
                             summary.latestWeightKg?.let { UiFormat.weight(it, imperial) } ?: "No weight",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        Text("Latest weight", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            "Latest weight",
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
                 Card(
@@ -295,8 +323,17 @@ fun DashboardScreen(
                             summary.lastSleepHours?.let { "%.1f h".format(it) } ?: "No sleep",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        Text("Last sleep", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            "Last sleep",
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -418,9 +455,23 @@ private fun StreakPill(
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
         Spacer(Modifier.width(6.dp))
-        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(
+            value,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
         Spacer(Modifier.width(4.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

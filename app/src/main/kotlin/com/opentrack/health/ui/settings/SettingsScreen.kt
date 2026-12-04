@@ -85,6 +85,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.opentrack.health.domain.model.AudioCuePresets
 import com.opentrack.health.domain.model.BiologicalSex
 import com.opentrack.health.domain.model.Goals
 import com.opentrack.health.domain.model.SensorOverride
@@ -94,6 +95,8 @@ import com.opentrack.health.domain.model.UserProfile
 import com.opentrack.health.health.HealthAvailability
 import com.opentrack.health.ui.common.LocationPermissions
 import com.opentrack.health.ui.common.UiFormat
+import com.opentrack.health.ui.components.ChipLabel
+import com.opentrack.health.ui.components.ChipRow
 import com.opentrack.health.ui.components.SectionHeader
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -279,12 +282,14 @@ fun SettingsScreen(
                 SettingsCard {
                     SectionHeader(title = "Appearance")
                     Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ChipRow {
                         ThemeMode.entries.forEach { mode ->
                             FilterChip(
                                 selected = settings.themeMode == mode,
                                 onClick = { viewModel.setTheme(mode) },
-                                label = { Text(mode.name.lowercase().replaceFirstChar(Char::uppercase)) },
+                                label = {
+                                    ChipLabel(mode.name.lowercase().replaceFirstChar(Char::uppercase))
+                                },
                             )
                         }
                     }
@@ -296,16 +301,16 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text("Units", style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ChipRow {
                         FilterChip(
                             selected = settings.profile.unitSystem == UnitSystem.METRIC,
                             onClick = { viewModel.setUnits(UnitSystem.METRIC) },
-                            label = { Text("Metric") },
+                            label = { ChipLabel("Metric") },
                         )
                         FilterChip(
                             selected = settings.profile.unitSystem == UnitSystem.IMPERIAL,
                             onClick = { viewModel.setUnits(UnitSystem.IMPERIAL) },
-                            label = { Text("Imperial") },
+                            label = { ChipLabel("Imperial") },
                         )
                     }
                 }
@@ -371,21 +376,21 @@ fun SettingsScreen(
                         steps = 11,
                     )
                     Text("Sensor mode", style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ChipRow {
                         FilterChip(
                             selected = settings.sensors.sensorOverride == SensorOverride.AUTO_FUSION,
                             onClick = { viewModel.setSensorOverride(SensorOverride.AUTO_FUSION) },
-                            label = { Text("Fusion") },
+                            label = { ChipLabel("Fusion") },
                         )
                         FilterChip(
                             selected = settings.sensors.sensorOverride == SensorOverride.PREFER_GPS,
                             onClick = { viewModel.setSensorOverride(SensorOverride.PREFER_GPS) },
-                            label = { Text("GPS") },
+                            label = { ChipLabel("GPS") },
                         )
                         FilterChip(
                             selected = settings.sensors.sensorOverride == SensorOverride.PREFER_PEDOMETER,
                             onClick = { viewModel.setSensorOverride(SensorOverride.PREFER_PEDOMETER) },
-                            label = { Text("Pedometer") },
+                            label = { ChipLabel("Pedometer") },
                         )
                     }
                     var accuracyDraft by remember(settings.sensors.maxGpsAccuracyM) {
@@ -425,22 +430,22 @@ fun SettingsScreen(
                     )
                     if (settings.audio.enabled) {
                         Text("Distance cue", style = MaterialTheme.typography.labelLarge)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(500, 1_000, 1_600, 5_000).forEach { distance ->
+                        ChipRow {
+                            AudioCuePresets.distancePresets(imperial, settings.audio.cueDistanceMeters).forEach { distance ->
                                 FilterChip(
                                     selected = settings.audio.cueDistanceMeters == distance,
                                     onClick = { viewModel.setAudioDistance(distance) },
-                                    label = { Text(if (distance >= 1_000) "${distance / 1_000} km" else "$distance m") },
+                                    label = { ChipLabel(UiFormat.cueDistance(distance, imperial)) },
                                 )
                             }
                         }
                         Text("Time cue", style = MaterialTheme.typography.labelLarge)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(5, 10, 15, 30).forEach { minutes ->
+                        ChipRow {
+                            AudioCuePresets.intervalMinutes.forEach { minutes ->
                                 FilterChip(
                                     selected = settings.audio.cueIntervalMinutes == minutes,
                                     onClick = { viewModel.setAudioInterval(minutes) },
-                                    label = { Text("$minutes min") },
+                                    label = { ChipLabel(UiFormat.cueMinutes(minutes)) },
                                 )
                             }
                         }
@@ -583,7 +588,7 @@ fun SettingsScreen(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChipRow {
                         if (!batteryIgnored) {
                             Button(onClick = {
                                 runCatching {
@@ -639,9 +644,13 @@ fun SettingsScreen(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = viewModel::refreshCacheStats) { Text("Refresh") }
-                        OutlinedButton(onClick = viewModel::clearMapCache) { Text("Clear cache") }
+                    ChipRow {
+                        OutlinedButton(onClick = viewModel::refreshCacheStats) {
+                            Text("Refresh", maxLines = 1, softWrap = false)
+                        }
+                        OutlinedButton(onClick = viewModel::clearMapCache) {
+                            Text("Clear cache", maxLines = 1, softWrap = false)
+                        }
                     }
                 }
             }
@@ -931,16 +940,16 @@ private fun ProfileDialog(
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChipRow {
                     BiologicalSex.entries.forEach { option ->
                         FilterChip(
                             selected = sex == option,
                             onClick = { sex = option },
-                            label = { Text(option.name.lowercase().replaceFirstChar(Char::uppercase)) },
+                            label = { ChipLabel(option.name.lowercase().replaceFirstChar(Char::uppercase)) },
                         )
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChipRow {
                     UnitSystem.entries.forEach { option ->
                         FilterChip(
                             selected = units == option,
@@ -963,7 +972,9 @@ private fun ProfileDialog(
                                 }
                                 units = option
                             },
-                            label = { Text(option.name.lowercase().replaceFirstChar(Char::uppercase)) },
+                            label = {
+                                ChipLabel(option.name.lowercase().replaceFirstChar(Char::uppercase))
+                            },
                         )
                     }
                 }

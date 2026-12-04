@@ -51,6 +51,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentrack.health.domain.model.CatalogWorkout
 import com.opentrack.health.ui.common.UiFormat
+import com.opentrack.health.ui.components.ChipLabel
+import com.opentrack.health.ui.components.ChipRow
 import com.opentrack.health.ui.components.DateTimeField
 import com.opentrack.health.ui.components.ReliabilityBadge
 import com.opentrack.health.ui.components.ReliabilityCard
@@ -112,7 +114,7 @@ fun CatalogScreen(
                 FilterChip(
                     selected = favoritesOnly,
                     onClick = { viewModel.setFavoritesOnly(!favoritesOnly) },
-                    label = { Text("Favourites") },
+                    label = { ChipLabel("Favourites") },
                     leadingIcon = {
                         Icon(
                             if (favoritesOnly) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -126,21 +128,21 @@ fun CatalogScreen(
                 FilterChip(
                     selected = highOnly,
                     onClick = { viewModel.setHighConfidenceOnly(!highOnly) },
-                    label = { Text("GPS accurate") },
+                    label = { ChipLabel("GPS accurate") },
                 )
             }
             item {
                 FilterChip(
                     selected = selectedCategory == null,
                     onClick = { viewModel.selectCategory(null) },
-                    label = { Text("All") },
+                    label = { ChipLabel("All") },
                 )
             }
             items(categories, key = { it }) { category ->
                 FilterChip(
                     selected = selectedCategory == category,
                     onClick = { viewModel.selectCategory(if (selectedCategory == category) null else category) },
-                    label = { Text(category) },
+                    label = { ChipLabel(category) },
                 )
             }
         }
@@ -192,12 +194,16 @@ fun CatalogScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     ReliabilityCard(workout.reliabilityTier, workout.reliabilityReason)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AssistChip(onClick = {}, enabled = false, label = { Text("MET %.1f".format(workout.metValue)) })
+                    ChipRow {
                         AssistChip(
                             onClick = {},
                             enabled = false,
-                            label = { Text(if (workout.usesGps) "GPS route" else "No GPS") },
+                            label = { ChipLabel("MET %.1f".format(workout.metValue)) },
+                        )
+                        AssistChip(
+                            onClick = {},
+                            enabled = false,
+                            label = { ChipLabel(if (workout.usesGps) "GPS route" else "No GPS") },
                         )
                     }
                     Text(

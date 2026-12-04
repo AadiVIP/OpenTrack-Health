@@ -53,6 +53,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentrack.health.health.HealthAvailability
 import com.opentrack.health.ui.common.UiFormat
+import com.opentrack.health.ui.components.ChipLabel
+import com.opentrack.health.ui.components.ChipRow
 import com.opentrack.health.ui.components.InlineNote
 import com.opentrack.health.ui.components.SectionHeader
 
@@ -267,12 +269,12 @@ fun SyncScreen(
                         )
                         Spacer(Modifier.height(6.dp))
                         Text("Automatic sync interval", style = MaterialTheme.typography.labelLarge)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ChipRow {
                             listOf(1, 3, 6, 12, 24).forEach { hours ->
                                 FilterChip(
                                     selected = settings.health.syncIntervalHours == hours,
                                     onClick = { viewModel.setInterval(hours) },
-                                    label = { Text("${hours}h") },
+                                    label = { ChipLabel("${hours}h") },
                                 )
                             }
                         }

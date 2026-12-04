@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -193,10 +194,27 @@ fun LiveWorkoutScreen(
                             )
                         }
                         Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                            LiveStat("Pace", UiFormat.paceWithUnit(state.paceSecPerKm, imperial))
-                            LiveStat("Cadence", "${state.cadenceSpm.toInt()} spm")
-                            LiveStat("Speed", UiFormat.speed(state.speedMps, imperial))
+                        // Equal thirds rather than intrinsic widths: three stats measured on
+                        // their own content overflow the card as soon as the font scale rises.
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            LiveStat(
+                                label = "Pace",
+                                value = UiFormat.paceWithUnit(state.paceSecPerKm, imperial),
+                                modifier = Modifier.weight(1f),
+                            )
+                            LiveStat(
+                                label = "Cadence",
+                                value = "${state.cadenceSpm.toInt()} spm",
+                                modifier = Modifier.weight(1f),
+                            )
+                            LiveStat(
+                                label = "Speed",
+                                value = UiFormat.speed(state.speedMps, imperial),
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
                 }
@@ -357,13 +375,24 @@ fun LiveWorkoutScreen(
 }
 
 @Composable
-private fun LiveStat(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+private fun LiveStat(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            value,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

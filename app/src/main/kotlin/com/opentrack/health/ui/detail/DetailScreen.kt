@@ -3,6 +3,8 @@ package com.opentrack.health.ui.detail
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -78,7 +80,7 @@ import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DetailScreen(
     viewModel: DetailViewModel = hiltViewModel(),
@@ -239,26 +241,24 @@ fun DetailScreen(
                     ReliabilityBadge(tier)
                 }
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (session.autoDetected) {
-                        Text(
-                            "Auto-detected",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.tertiary,
-                        )
+                // Up to three flags on one line. At a large font scale that is wider than the
+                // card, so the group wraps instead of clipping the last one.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    val flags = buildList {
+                        if (session.autoDetected) add("Auto-detected")
+                        if (session.autoPaused) add("Auto-pause used")
+                        if (session.trimmed) add("Trimmed")
                     }
-                    if (session.autoPaused) {
+                    flags.forEach { flag ->
                         Text(
-                            "Auto-pause used",
+                            flag,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.tertiary,
-                        )
-                    }
-                    if (session.trimmed) {
-                        Text(
-                            "Trimmed",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.tertiary,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }

@@ -45,6 +45,31 @@ object UiFormat {
 
     fun paceUnit(imperial: Boolean): String = if (imperial) "/mi" else "/km"
 
+    /**
+     * A spoken-cue distance preset, e.g. "500 m", "1.5 km", "0.25 mi".
+     *
+     * Integer division here is what produced two identical "1 km" labels: 1600 / 1000 and
+     * 1000 / 1000 both round to 1. The value is therefore kept in metres and formatted with a
+     * fractional part only when one is actually needed.
+     */
+    fun cueDistance(meters: Int, imperial: Boolean): String {
+        val value = if (imperial) meters / METRES_PER_MILE else meters / METRES_PER_KM
+        val unit = distanceUnit(imperial)
+        // Metres are the natural unit below one kilometre, but a mile is 1609 m, so imperial
+        // fractions (0.25 mi, 0.5 mi) must stay in miles rather than switching to feet.
+        if (!imperial && meters < METRES_PER_KM) return "$meters m"
+        return "${trimTrailingZeros(value)} $unit"
+    }
+
+    /** A cue interval preset, e.g. "5 min". */
+    fun cueMinutes(minutes: Int): String = "$minutes min"
+
+    /** 1.0 -> "1", 1.5 -> "1.5", 0.25 -> "0.25". Locale-independent on purpose. */
+    private fun trimTrailingZeros(value: Double): String {
+        if (value == value.toLong().toDouble()) return value.toLong().toString()
+        return "%.2f".format(Locale.US, value).trimEnd('0').trimEnd('.')
+    }
+
     const val KG_TO_LB = 2.2046226
     const val CM_PER_INCH = 2.54
     const val METRES_PER_MILE = 1_609.344

@@ -45,6 +45,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentrack.health.ui.common.UiFormat
+import com.opentrack.health.ui.components.ChipRow
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -109,12 +110,12 @@ fun SensorsScreen(
                     InfoLine("Last fix", state.lastFixTimeMs?.let { UiFormat.dateTime(it) } ?: "No fix in provider cache")
                     InfoLine("Last fix age", UiFormat.relativeAge(state.lastFixAgeMs))
                     InfoLine("Accuracy", state.lastFixAccuracy?.let { "±${it.toInt()} m" } ?: "—")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChipRow {
                         OutlinedButton(onClick = {
                             runCatching {
                                 context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
                             }
-                        }) { Text("Location settings") }
+                        }) { Text("Location settings", maxLines = 1, softWrap = false) }
                         OutlinedButton(onClick = {
                             runCatching {
                                 context.startActivity(
@@ -124,7 +125,7 @@ fun SensorsScreen(
                                     ),
                                 )
                             }
-                        }) { Text("App permissions") }
+                        }) { Text("App permissions", maxLines = 1, softWrap = false) }
                     }
                 }
             }
