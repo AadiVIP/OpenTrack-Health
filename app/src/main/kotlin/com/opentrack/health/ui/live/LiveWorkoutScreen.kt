@@ -62,6 +62,7 @@ import com.opentrack.health.domain.model.LocationPhase
 import com.opentrack.health.domain.model.LocationState
 import com.opentrack.health.domain.model.UnitSystem
 import com.opentrack.health.ui.common.UiFormat
+import com.opentrack.health.ui.components.EmbeddedInsets
 import com.opentrack.health.ui.components.MetricTile
 import com.opentrack.health.ui.components.ReliabilityBadge
 
@@ -93,9 +94,13 @@ fun LiveWorkoutScreen(
     val imperial = settings.profile.unitSystem == UnitSystem.IMPERIAL
     val context = LocalContext.current
 
+    // The root Scaffold in AppNavHost already applies the system-bar insets, so this
+    // inner one must not apply them again — see [EmbeddedInsets].
     Scaffold(
+        contentWindowInsets = EmbeddedInsets.Scaffold,
         topBar = {
             TopAppBar(
+                windowInsets = EmbeddedInsets.TopAppBar,
                 title = { Text(header.workoutName.ifBlank { "Active workout" }) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {

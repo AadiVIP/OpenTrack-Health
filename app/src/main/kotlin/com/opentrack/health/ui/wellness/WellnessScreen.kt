@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -53,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentrack.health.ui.common.UiFormat
+import com.opentrack.health.ui.components.EmbeddedInsets
 import com.opentrack.health.ui.components.ChipLabel
 import com.opentrack.health.ui.components.ChipRow
 import com.opentrack.health.ui.components.DateTimeField
@@ -88,10 +88,14 @@ fun WellnessScreen(
         }
     }
 
+    // The root Scaffold in AppNavHost already applies the system-bar insets, so this
+    // inner one must not apply them again — see [EmbeddedInsets].
     Scaffold(
+        contentWindowInsets = EmbeddedInsets.Scaffold,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
+                windowInsets = EmbeddedInsets.TopAppBar,
                 title = { Text("Wellness") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

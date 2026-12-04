@@ -90,6 +90,11 @@ fun AppNavHost(
     val currentTab = TabNavigation.owningTab(currentRoute)
     val showBottomBar = currentTab != null
 
+    // This is the only Scaffold that owns the system-bar insets. Its inner padding carries the
+    // status bar at the top and the navigation bar (or the bottom bar, when shown) at the bottom,
+    // and the NavHost applies it. Screens inside must therefore not inset again — nested ones
+    // pass [EmbeddedInsets] to their own Scaffold and TopAppBar. Getting this wrong is what put
+    // Settings a status bar's height below the other tabs.
     Scaffold(
         bottomBar = {
             if (showBottomBar) {
@@ -196,7 +201,6 @@ fun AppNavHost(
             }
             composable(Routes.SETTINGS) {
                 SettingsScreen(
-                    onBack = { navController.navigateToTab(Routes.DASHBOARD) },
                     onOpenSensors = { navController.navigate(Routes.SENSORS) },
                     onOpenSync = { navController.navigate(Routes.SYNC) },
                     onOpenWellness = { navController.navigate(Routes.WELLNESS) },

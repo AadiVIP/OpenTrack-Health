@@ -71,6 +71,7 @@ import com.opentrack.health.domain.engine.RouteGeometry
 import com.opentrack.health.domain.model.ReliabilityTier
 import com.opentrack.health.domain.model.UnitSystem
 import com.opentrack.health.ui.common.UiFormat
+import com.opentrack.health.ui.components.EmbeddedInsets
 import com.opentrack.health.ui.components.MapScrimButton
 import com.opentrack.health.ui.components.MapScrimContentColor
 import com.opentrack.health.ui.components.MapScrimLabel
@@ -125,9 +126,13 @@ fun DetailScreen(
     val session = detail?.session
     val imperial = settings.profile.unitSystem == UnitSystem.IMPERIAL
 
+    // The root Scaffold in AppNavHost already applies the system-bar insets, so this
+    // inner one must not apply them again — see [EmbeddedInsets].
     Scaffold(
+        contentWindowInsets = EmbeddedInsets.Scaffold,
         topBar = {
             TopAppBar(
+                windowInsets = EmbeddedInsets.TopAppBar,
                 title = {
                     Text(
                         session?.workoutName ?: "Workout",

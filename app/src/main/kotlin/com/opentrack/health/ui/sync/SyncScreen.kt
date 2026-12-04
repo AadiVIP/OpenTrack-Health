@@ -56,6 +56,7 @@ import com.opentrack.health.health.HealthAvailability
 import com.opentrack.health.health.HealthAvailabilityMapper
 import com.opentrack.health.ui.common.HealthConnectLauncher
 import com.opentrack.health.ui.common.UiFormat
+import com.opentrack.health.ui.components.EmbeddedInsets
 import com.opentrack.health.ui.components.ChipLabel
 import com.opentrack.health.ui.components.ChipRow
 import com.opentrack.health.ui.components.InlineNote
@@ -102,10 +103,14 @@ fun SyncScreen(
         onPauseOrDispose { }
     }
 
+    // The root Scaffold in AppNavHost already applies the system-bar insets, so this
+    // inner one must not apply them again — see [EmbeddedInsets].
     Scaffold(
+        contentWindowInsets = EmbeddedInsets.Scaffold,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
+                windowInsets = EmbeddedInsets.TopAppBar,
                 title = { Text("Health Connect") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

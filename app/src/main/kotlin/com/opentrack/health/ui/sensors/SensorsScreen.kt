@@ -10,12 +10,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -45,6 +43,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentrack.health.ui.common.UiFormat
+import com.opentrack.health.ui.components.EmbeddedInsets
 import com.opentrack.health.ui.components.ChipRow
 import kotlinx.coroutines.launch
 
@@ -65,9 +64,13 @@ fun SensorsScreen(
         onPauseOrDispose { job.cancel() }
     }
 
+    // The root Scaffold in AppNavHost already applies the system-bar insets, so this
+    // inner one must not apply them again — see [EmbeddedInsets].
     Scaffold(
+        contentWindowInsets = EmbeddedInsets.Scaffold,
         topBar = {
             TopAppBar(
+                windowInsets = EmbeddedInsets.TopAppBar,
                 title = { Text("Sensor diagnostics") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
