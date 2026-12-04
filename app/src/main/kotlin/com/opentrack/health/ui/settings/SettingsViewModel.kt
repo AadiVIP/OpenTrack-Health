@@ -19,6 +19,7 @@ import com.opentrack.health.health.HealthConnectRepository
 import com.opentrack.health.health.HealthSyncScheduler
 import com.opentrack.health.steps.PassiveStepTracker
 import com.opentrack.health.steps.StepTrackerState
+import com.opentrack.health.ui.common.Plural
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -216,8 +217,10 @@ class SettingsViewModel @Inject constructor(
             busy.value = true
             backupManager.restore(uri)
                 .onSuccess { summary: RestoreSummary ->
-                    message.value = "Restored ${summary.workouts} workouts, ${summary.trackPoints} track points, " +
-                        "${summary.dailySteps} days, ${summary.hydration} water logs, ${summary.weights} weights, " +
+                    message.value = "Restored ${Plural.workouts(summary.workouts)}, " +
+                        "${Plural.trackPoints(summary.trackPoints)}, " +
+                        "${Plural.days(summary.dailySteps)}, " +
+                        "${summary.hydration} water logs, ${summary.weights} weights, " +
                         "${summary.sleep} sleep logs."
                     restartPedometer()
                     refreshCacheStats()

@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentrack.health.domain.model.ReliabilityTier
+import com.opentrack.health.ui.common.Plural
 import com.opentrack.health.ui.common.UiFormat
 import com.opentrack.health.ui.components.EmptyState
 import com.opentrack.health.ui.components.MetricTile
@@ -56,7 +57,7 @@ fun HistoryScreen(
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text("History", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
             Text(
-                "${stats.workouts} workouts recorded on this device",
+                Plural.workoutsRecorded(stats.workouts),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

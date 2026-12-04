@@ -9,9 +9,13 @@ import android.location.LocationManager
 import android.os.Build
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
+import androidx.health.connect.client.HealthConnectClient
 import androidx.lifecycle.ViewModel
 import com.opentrack.health.data.prefs.UserPreferencesRepository
 import com.opentrack.health.detection.GmsActivityDetectionEngine
+import com.opentrack.health.health.HealthAvailability
+import com.opentrack.health.health.HealthAvailabilityMapper
 import com.opentrack.health.steps.PassiveStepTracker
 import com.opentrack.health.steps.StepTrackerState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -35,6 +39,12 @@ data class SensorSnapshot(
     val batteryOptimized: Boolean = true,
     val gpsProvider: Boolean = false,
     val networkProvider: Boolean = false,
+    /** False means only approximate location is granted, which silently kills GPS_PROVIDER. */
+    val coarseLocation: Boolean = false,
+    /** FUSED_PROVIDER exists on API 31+; it is the warm-up path when GNSS stays silent. */
+    val fusedProvider: Boolean = false,
+    /** Convenience: location switch on AND fine location granted. */
+    val locationUsable: Boolean = false,
     val lastFixTimeMs: Long? = null,
     val lastFixAccuracy: Float? = null,
     val lastFixAgeMs: Long? = null,
@@ -106,6 +116,12 @@ class SensorsViewModel @Inject constructor(
             batteryOptimized = !powerManager.isIgnoringBatteryOptimizations(context.packageName),
             gpsProvider = runCatching { locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false),
             networkProvider = runCatching { locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) }.getOrDefault(false),
+            coarseLocation = granted(Manifest.permission.ACCESS_COARSE_LOCATION),
+            fusedProvider = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                runCatching { locationManager.allProviders.contains(LocationManager.FUSED_PROVIDER) }
+                    .getOrDefault(false),
+            locationUsable = runCatching { LocationManagerCompat.isLocationEnabled(locationManager) }
+                .getOrDefault(false) && fine,
             lastFixTimeMs = lastFix?.time,
             lastFixAccuracy = lastFix?.accuracy,
             lastFixAgeMs = lastFix?.let { System.currentTimeMillis() - it.time },
@@ -115,13 +131,19 @@ class SensorsViewModel @Inject constructor(
             playServicesPreferred = settings?.sensors?.usePlayServicesDetection ?: true,
             sensorMode = settings?.sensors?.sensorOverride?.name ?: "AUTO_FUSION",
             minimumSustainedMinutes = settings?.sensors?.minimumSustainedMinutes ?: 2,
-            healthConnectStatus = runCatching {
-                when (androidx.health.connect.client.HealthConnectClient.getSdkStatus(context)) {
-                    androidx.health.connect.client.HealthConnectClient.SDK_AVAILABLE -> "Available"
-                    androidx.health.connect.client.HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> "Update required"
-                    else -> "Not installed"
+            // Explicit provider package: the inference path reports "not installed" on Android 13
+            // even when Health Connect is present, which made this diagnostic lie.
+            healthConnectStatus = HealthAvailabilityMapper.fromSdkStatusOrNotSupported(
+                runCatching {
+                    HealthConnectClient.getSdkStatus(context, HealthAvailabilityMapper.PROVIDER_PACKAGE)
+                }.getOrNull(),
+            ).let { availability ->
+                when (availability) {
+                    HealthAvailability.AVAILABLE -> "Available"
+                    HealthAvailability.UPDATE_REQUIRED -> "Update required"
+                    HealthAvailability.NOT_SUPPORTED -> "Not installed"
                 }
-            }.getOrDefault("Unknown"),
+            },
         )
     }
 

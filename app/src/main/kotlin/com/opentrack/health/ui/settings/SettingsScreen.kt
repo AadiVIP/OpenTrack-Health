@@ -131,6 +131,9 @@ fun SettingsScreen(
     LifecycleResumeEffect(Unit) {
         batteryIgnored = powerManager.isIgnoringBatteryOptimizations(context.packageName)
         permissionTick++
+        // Health Connect can be installed or updated while we are in the background — that is
+        // the whole Android 13 flow — so availability is re-read every time we come back.
+        viewModel.refreshHealth()
         onPauseOrDispose { }
     }
 
@@ -460,9 +463,12 @@ fun SettingsScreen(
                         icon = Icons.Rounded.HealthAndSafety,
                         title = "Health Connect",
                         subtitle = when (availability) {
-                            HealthAvailability.AVAILABLE -> "Sync workouts, steps, calories, routes, sleep and weight"
-                            HealthAvailability.UPDATE_REQUIRED -> "Health Connect needs an update"
-                            HealthAvailability.NOT_SUPPORTED -> "Not installed — tracking still works fully offline"
+                            HealthAvailability.AVAILABLE ->
+                                "Sync workouts, steps, calories, routes, sleep and weight"
+                            HealthAvailability.UPDATE_REQUIRED ->
+                                "Not installed or needs an update — tap to fix"
+                            HealthAvailability.NOT_SUPPORTED ->
+                                "Not supported on this device — tracking still works fully offline"
                         },
                         onClick = onOpenSync,
                     )

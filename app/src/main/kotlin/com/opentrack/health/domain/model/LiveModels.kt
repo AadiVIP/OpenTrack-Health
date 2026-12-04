@@ -3,6 +3,13 @@ package com.opentrack.health.domain.model
 /** The explicit live GPS state machine shown in the workout UI and notification. */
 enum class LocationPhase {
     DISABLED,
+
+    /**
+     * Coarse location is granted but fine is not, which is what "Use precise location" switched
+     * off looks like. GPS_PROVIDER then delivers nothing at all, forever, with no error — the
+     * single most confusing failure mode on Android 12+.
+     */
+    PRECISE_LOCATION_OFF,
     ACQUIRING,
     LOCKED,
     WEAK_PEDOMETER_FALLBACK;
@@ -10,6 +17,7 @@ enum class LocationPhase {
     val label: String
         get() = when (this) {
             DISABLED -> "Location disabled"
+            PRECISE_LOCATION_OFF -> "Precise location disabled"
             ACQUIRING -> "Getting location"
             LOCKED -> "Location locked"
             WEAK_PEDOMETER_FALLBACK -> "Pedometer fallback"
@@ -38,10 +46,22 @@ data class LocationState(
         awaitingVisibility && phase == LocationPhase.DISABLED ->
             "Steps only until the app is opened"
         phase == LocationPhase.DISABLED -> "Location disabled"
-        phase == LocationPhase.ACQUIRING -> "Getting location (${satellitesLabel})"
+        phase == LocationPhase.PRECISE_LOCATION_OFF -> "Precise location disabled — tap to enable"
+        // A weak fix is reported while acquiring instead of being swallowed. Seeing
+        // "(±42m • 4/14 sats)" tells the user the chip is receiving indoor fixes; seeing nothing
+        // at all looks identical to a completely dead receiver.
+        phase == LocationPhase.ACQUIRING -> when {
+            accuracyMeters != null && accuracyMeters.isFinite() ->
+                "Acquiring (±${accuracyMeters.toInt()}m • ${satellitesLabel})"
+            satellitesVisible > 0 -> "Acquiring (searching • ${satellitesLabel})"
+            else -> "Acquiring (no satellites yet)"
+        }
         phase == LocationPhase.LOCKED -> "Location locked (±${(accuracyMeters ?: 0f).toInt()}m)"
         else -> "Pedometer fallback"
     }
+
+    /** True when the one-tap fix is a trip to App Location Settings. */
+    val needsPreciseLocation: Boolean get() = phase == LocationPhase.PRECISE_LOCATION_OFF
 
     companion object {
         const val SOURCE_AWAITING_VISIBILITY = "waiting for the app to be opened"

@@ -1,6 +1,7 @@
 package com.opentrack.health.ui.onboarding
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -11,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -70,6 +72,8 @@ import com.opentrack.health.domain.model.UnitSystem
 import com.opentrack.health.ui.common.LocationPermissions
 import com.opentrack.health.ui.common.UiFormat
 import com.opentrack.health.health.HealthAvailability
+import com.opentrack.health.health.HealthAvailabilityMapper
+import com.opentrack.health.ui.common.HealthConnectLauncher
 import com.opentrack.health.ui.components.ChipLabel
 import com.opentrack.health.ui.components.ChipRow
 import com.opentrack.health.ui.components.InlineNote
@@ -81,6 +85,7 @@ fun OnboardingScreen(
 ) {
     val step by viewModel.step.collectAsStateWithLifecycle()
     val availability by viewModel.healthAvailability.collectAsStateWithLifecycle()
+    var healthNotice by remember { mutableStateOf<String?>(null) }
     val healthGranted by viewModel.healthGranted.collectAsStateWithLifecycle()
     val finishing by viewModel.finishing.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -261,8 +266,22 @@ fun OnboardingScreen(
                             viewModel.setHealthWrite(it)
                         },
                         onGrantHealth = {
-                            healthPermissionLauncher.launch(viewModel.requiredHealthPermissions())
+                            // The contract throws when the provider has no permission activity —
+                            // which is exactly the Android 13 case this fix is about.
+                            try {
+                                healthPermissionLauncher.launch(viewModel.requiredHealthPermissions())
+                            } catch (e: ActivityNotFoundException) {
+                                healthNotice = "Health Connect permissions screen is unavailable"
+                            } catch (e: SecurityException) {
+                                healthNotice = "Health Connect refused the permission request"
+                            }
                         },
+                        onInstallHealthConnect = {
+                            if (!HealthConnectLauncher.openPlayStore(context)) {
+                                healthNotice = "No Play Store on this device — install Health Connect manually"
+                            }
+                        },
+                        healthNotice = healthNotice,
                         onBattery = {
                             runCatching {
                                 context.startActivity(
@@ -643,6 +662,8 @@ private fun FinishStep(
     healthWrite: Boolean,
     onHealthWrite: (Boolean) -> Unit,
     onGrantHealth: () -> Unit,
+    onInstallHealthConnect: () -> Unit,
+    healthNotice: String?,
     onBattery: () -> Unit,
     batteryIgnored: Boolean,
 ) {
@@ -662,25 +683,35 @@ private fun FinishStep(
                     Text("Health Connect", style = MaterialTheme.typography.titleSmall)
                 }
                 Text(
-                    when (availability) {
-                        HealthAvailability.AVAILABLE -> "Available on this device."
-                        HealthAvailability.UPDATE_REQUIRED -> "Health Connect needs an update before it can be used."
-                        HealthAvailability.NOT_SUPPORTED -> "Not installed on this device. You can enable it later in Settings."
-                    },
+                    HealthAvailabilityMapper.detail(availability),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                CheckboxRow(
-                    checked = healthWrite,
-                    onChecked = {
-                        onHealthWrite(it)
-                    },
-                    label = "Write workouts and daily totals to Health Connect",
-                )
+                // Health Connect is a separate Play Store app on Android 13, so "not installed"
+                // and "needs an update" are the two states a fresh Samsung is actually in. Both
+                // used to leave the user with a disabled checkbox and no way forward.
+                if (availability == HealthAvailability.UPDATE_REQUIRED) {
+                    Button(
+                        onClick = onInstallHealthConnect,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    ) { Text("Install / Update Health Connect", maxLines = 1, softWrap = false) }
+                }
+                if (availability != HealthAvailability.NOT_SUPPORTED) {
+                    CheckboxRow(
+                        checked = healthWrite,
+                        onChecked = {
+                            onHealthWrite(it)
+                        },
+                        label = "Write workouts and daily totals to Health Connect",
+                    )
+                }
                 if (healthWrite && availability == HealthAvailability.AVAILABLE) {
                     Button(onClick = onGrantHealth) {
                         Text(if (healthGranted) "Re-check permissions" else "Grant Health Connect permissions")
                     }
+                }
+                healthNotice?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                 }
             }
         }

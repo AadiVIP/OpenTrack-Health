@@ -1,5 +1,9 @@
 package com.opentrack.health.ui.live
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -47,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,12 +81,16 @@ fun LiveWorkoutScreen(
     if (completedId != null) {
         androidx.compose.runtime.LaunchedEffect(completedId) {
             val finished = completedId ?: return@LaunchedEffect
-            onFinished(finished)
+            // Cleared before navigating: this screen is removed from the back stack by
+            // onFinished, so any code after the navigation call may never run. A stale id would
+            // then bounce the next workout straight to the previous summary.
             viewModel.clearCompleted()
+            onFinished(finished)
         }
     }
 
     val imperial = settings.profile.unitSystem == UnitSystem.IMPERIAL
+    val context = LocalContext.current
 
     Scaffold(
         topBar = {
@@ -139,12 +148,14 @@ fun LiveWorkoutScreen(
             LocationPhase.LOCKED -> MaterialTheme.colorScheme.primary
             LocationPhase.ACQUIRING -> MaterialTheme.colorScheme.tertiary
             LocationPhase.WEAK_PEDOMETER_FALLBACK -> MaterialTheme.colorScheme.secondary
+            LocationPhase.PRECISE_LOCATION_OFF -> MaterialTheme.colorScheme.error
             LocationPhase.DISABLED -> MaterialTheme.colorScheme.error
         }
         val phaseIcon = when (state.location.phase) {
             LocationPhase.LOCKED -> Icons.Rounded.GpsFixed
             LocationPhase.ACQUIRING -> Icons.Rounded.GpsNotFixed
             LocationPhase.WEAK_PEDOMETER_FALLBACK -> Icons.Rounded.GpsNotFixed
+            LocationPhase.PRECISE_LOCATION_OFF -> Icons.Rounded.GpsOff
             LocationPhase.DISABLED -> Icons.Rounded.GpsOff
         }
 
@@ -247,7 +258,31 @@ fun LiveWorkoutScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            if (!state.location.providerEnabled) {
+                            if (state.location.needsPreciseLocation) {
+                                // The one failure mode that looks identical to a dead GPS chip:
+                                // Android 12+ grants "approximate" and GPS_PROVIDER then delivers
+                                // literally nothing. One tap fixes it, so offer the tap.
+                                Text(
+                                    "Android is only sharing approximate location, so GPS stays silent. " +
+                                        "Tap to allow precise location.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Button(
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(
+                                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                    Uri.parse("package:${context.packageName}"),
+                                                ),
+                                            )
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                ) { Text("Enable precise location", maxLines = 1, softWrap = false) }
+                            } else if (!state.location.providerEnabled) {
                                 Text(
                                     "Location is turned off in system settings. Tracking continues with the pedometer.",
                                     style = MaterialTheme.typography.bodySmall,

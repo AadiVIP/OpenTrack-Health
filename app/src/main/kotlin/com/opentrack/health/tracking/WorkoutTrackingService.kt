@@ -29,6 +29,7 @@ import android.speech.tts.TextToSpeech
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import com.opentrack.health.MainActivity
 import com.opentrack.health.data.local.entity.WorkoutSessionEntity
 import com.opentrack.health.data.local.entity.WorkoutTrackPointEntity
@@ -39,7 +40,11 @@ import com.opentrack.health.domain.engine.CalorieAndStrideCalculator
 import com.opentrack.health.domain.engine.ElevationTracker
 import com.opentrack.health.domain.engine.FusionInput
 import com.opentrack.health.domain.engine.GpsFilterConfig
+import com.opentrack.health.domain.engine.GpsInputs
+import com.opentrack.health.domain.engine.GpsPlan
 import com.opentrack.health.domain.engine.GpsSample
+import com.opentrack.health.domain.engine.GpsStateMachine
+import com.opentrack.health.domain.engine.LocationSourceKind
 import com.opentrack.health.domain.engine.GpsTrackFilter
 import com.opentrack.health.domain.engine.StepAndDistanceFusionEngine
 import com.opentrack.health.domain.engine.WorkoutAnalyzer
@@ -139,6 +144,13 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
     private var lastFixWallMs = 0L
     private var hadFix = false
     private var gpsAttached = false
+    private var fusedAttached = false
+    /** Which provider produced the most recent accepted fix. */
+    private var lastFixSource: LocationSourceKind = LocationSourceKind.NONE
+    /** Tightest accuracy seen in the last minute; drives the relaxed-track threshold. */
+    private var bestRecentAccuracy: Float? = null
+    private var bestRecentAtMs = 0L
+    private var lastAcceptedWallMs = 0L
     private var gpsAllowed = true
     private var sensorMessage: String? = null
     private var pressureAvailable = false
@@ -167,12 +179,27 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private val locationListener = object : LocationListener {
-        override fun onLocationChanged(location: Location) = onGpsLocation(location)
+        override fun onLocationChanged(location: Location) = onGpsLocation(location, LocationSourceKind.GPS)
         override fun onProviderEnabled(provider: String) = refreshGpsAttachment()
         override fun onProviderDisabled(provider: String) {
             hadFix = false
             refreshGpsAttachment()
         }
+        @Deprecated("Deprecated in Android")
+        override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
+    }
+
+    /**
+     * Platform fused provider, used only as a warm-up when GPS_PROVIDER stays silent.
+     *
+     * On the budget Samsung this fixed, the GNSS chipset simply never reported through
+     * GPS_PROVIDER until some other consumer had started the location stack. FUSED (pure AOSP on
+     * API 31+, no GMS involved) starts it, and GPS takes over as soon as it delivers.
+     */
+    private val fusedListener = object : LocationListener {
+        override fun onLocationChanged(location: Location) = onGpsLocation(location, LocationSourceKind.FUSED)
+        override fun onProviderEnabled(provider: String) = refreshGpsAttachment()
+        override fun onProviderDisabled(provider: String) = refreshGpsAttachment()
         @Deprecated("Deprecated in Android")
         override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
     }
@@ -298,6 +325,13 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
             )
             gpsFilter.reset()
             elevationTracker.reset()
+            lastFixSource = LocationSourceKind.NONE
+            bestRecentAccuracy = null
+            bestRecentAtMs = 0L
+            lastAcceptedWallMs = 0L
+            hadFix = false
+            lastFixWallMs = 0L
+            lastAccuracy = null
             gpsLock.let { synchronized(it) { pendingGpsDistanceM = 0.0; pendingPoints.clear() } }
             maxSpeedMps = 0.0
             acceptedAccuracySum = 0.0
@@ -355,10 +389,21 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
         }
     }
 
+    private var lastGpsRefreshWallMs = 0L
+
     private fun tick() {
         val nowElapsed = SystemClock.elapsedRealtime()
         val nowWall = System.currentTimeMillis()
         val durationMs = activeDurationMs(nowElapsed)
+
+        // A silent GPS_PROVIDER never fires a callback, so nothing would otherwise notice that it
+        // has gone quiet. Re-evaluating once a second is what actually starts the FUSED warm-up
+        // (and drops it again once GPS returns).
+        if (nowWall - lastGpsRefreshWallMs >= GPS_REFRESH_INTERVAL_MS) {
+            lastGpsRefreshWallMs = nowWall
+            refreshGpsAttachment()
+        }
+
         val rawPhase = computePhase(nowWall)
         val phase = projectPhase(rawPhase)
         if (phase != lastPhase) lastPhase = phase
@@ -547,46 +592,104 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
         notificationManager.notify(NOTIFICATION_ID, buildNotification(force = true))
     }
 
+    private fun gpsInputs(nowWall: Long): GpsInputs {
+        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        val locationEnabled = runCatching { LocationManagerCompat.isLocationEnabled(locationManager) }
+            .getOrDefault(locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
+        val gpsProviderEnabled = runCatching {
+            locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+        }.getOrDefault(false)
+        val gpsSupported = runCatching {
+            locationManager.allProviders.contains(LocationManager.GPS_PROVIDER)
+        }.getOrDefault(gpsProviderEnabled)
+        val fusedAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            runCatching { locationManager.allProviders.contains(LocationManager.FUSED_PROVIDER) }
+                .getOrDefault(false)
+        return GpsInputs(
+            fineGranted = fine,
+            coarseGranted = coarse,
+            locationEnabled = locationEnabled,
+            gpsProviderEnabled = gpsProviderEnabled,
+            fusedProviderAvailable = fusedAvailable,
+            gpsProviderSupported = gpsSupported,
+            holdsLocationType = holdsLocationType(),
+            gpsAllowed = gpsAllowed,
+            lastFixWallMs = lastFixWallMs,
+            lastFixAccuracyM = lastAccuracy,
+            bestAccuracyM = bestRecentAccuracy,
+            lastSource = lastFixSource,
+        )
+    }
+
+    private fun currentPlan(nowWall: Long = System.currentTimeMillis()): GpsPlan =
+        GpsStateMachine.decide(gpsInputs(nowWall), nowWall)
+
     private fun refreshGpsAttachment() {
         // Indoor, strength and mobility workouts must never spin up the GNSS receiver.
         val needsGps = workout?.usesGps == true
-        if (!started || !gpsAllowed || !needsGps) {
+        if (!started || !needsGps) {
             detachGps()
             return
         }
+        val now = System.currentTimeMillis()
+        val plan = currentPlan(now)
         // Android 14 denies while-in-use location to a service whose start came from the
-        // background. Attaching GNSS anyway yields an empty track and burns battery, so the
-        // session runs on the pedometer until the app becomes visible.
-        if (!holdsLocationType()) {
-            detachGps()
-            publishState()
-            return
-        }
-        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
-        val enabled = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
-        if (!fine || !enabled) {
+        // background, and an approximate-only grant leaves GPS_PROVIDER permanently silent.
+        // Both mean no listening, but they are reported as different phases.
+        //
+        // Only a plan that asks for *neither* provider stops listening. A device with no usable
+        // GPS_PROVIDER but a working FUSED_PROVIDER used to fall into this branch and detach
+        // immediately, which is why that hardware never got a track even with location on.
+        if (!plan.attachGps && !plan.attachFused) {
             hadFix = false
             detachGps()
             publishState()
             return
         }
-        if (gpsAttached) return
         val minTime = settings.sensors.gpsMinTimeMs.coerceIn(500L, 10_000L)
         val minDistance = settings.sensors.gpsMinDistanceM.coerceIn(0f, 20f)
-        runCatching {
-            locationManager.requestLocationUpdates(
-                LocationManager.GPS_PROVIDER,
-                minTime,
-                minDistance,
-                locationListener,
-                Looper.getMainLooper(),
-            )
-            locationManager.registerGnssStatusCallback(gnssCallback, mainHandler)
-            gpsAttached = true
-        }.onFailure {
+        if (plan.attachGps && !gpsAttached) {
+            runCatching {
+                locationManager.requestLocationUpdates(
+                    LocationManager.GPS_PROVIDER,
+                    minTime,
+                    minDistance,
+                    locationListener,
+                    Looper.getMainLooper(),
+                )
+                locationManager.registerGnssStatusCallback(gnssCallback, mainHandler)
+                gpsAttached = true
+            }.onFailure {
+                gpsAttached = false
+                sensorMessage = "GPS registration failed: ${it.message}"
+            }
+        } else if (!plan.attachGps && gpsAttached) {
+            // The provider vanished mid-session (user toggled GPS off and FUSED took over).
+            runCatching { locationManager.removeUpdates(locationListener) }
+            runCatching { locationManager.unregisterGnssStatusCallback(gnssCallback) }
             gpsAttached = false
-            sensorMessage = "GPS registration failed: ${it.message}"
+        }
+        if (plan.attachFused && !fusedAttached) {
+            runCatching {
+                locationManager.requestLocationUpdates(
+                    LocationManager.FUSED_PROVIDER,
+                    minTime,
+                    minDistance,
+                    fusedListener,
+                    Looper.getMainLooper(),
+                )
+                fusedAttached = true
+                sensorMessage = "GPS quiet — warming up with the fused provider"
+            }.onFailure {
+                fusedAttached = false
+            }
+        } else if (!plan.attachFused && fusedAttached) {
+            // GPS is delivering again; drop the fallback so the two cannot fight over the track.
+            runCatching { locationManager.removeUpdates(fusedListener) }
+            fusedAttached = false
         }
         publishState()
     }
@@ -597,26 +700,63 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
             runCatching { locationManager.unregisterGnssStatusCallback(gnssCallback) }
             gpsAttached = false
         }
+        if (fusedAttached) {
+            runCatching { locationManager.removeUpdates(fusedListener) }
+            fusedAttached = false
+        }
     }
 
-    private fun onGpsLocation(location: Location) {
+    private fun onGpsLocation(location: Location, source: LocationSourceKind = LocationSourceKind.GPS) {
         if (!started) return
         val now = System.currentTimeMillis()
-        lastFixWallMs = now
-        lastAccuracy = if (location.hasAccuracy()) location.accuracy else 999f
+        val accuracy = if (location.hasAccuracy()) location.accuracy else 999f
+        // A GPS fix always supersedes a fused one; a fused fix must never mask a live GPS.
+        if (source == LocationSourceKind.GPS || lastFixSource != LocationSourceKind.GPS ||
+            now - lastFixWallMs > GpsStateMachine.FUSED_YIELD_AGE_MS
+        ) {
+            lastFixWallMs = now
+            lastAccuracy = accuracy
+            lastFixSource = source
+        }
+        // Track the tightest recent accuracy, which decides whether a loose fix may be recorded.
+        if (accuracy > 0f && accuracy.isFinite()) {
+            val best = bestRecentAccuracy
+            if (best == null || accuracy < best || now - bestRecentAtMs > 60_000L) {
+                bestRecentAccuracy = accuracy
+                bestRecentAtMs = now
+            }
+        }
         val sample = GpsSample(
             timestampMs = if (location.time > 0) location.time else now,
             latitude = location.latitude,
             longitude = location.longitude,
             altitudeM = if (location.hasAltitude()) location.altitude else null,
             speedMps = if (location.hasSpeed()) location.speed.toDouble() else null,
-            accuracyM = lastAccuracy ?: 999f,
+            accuracyM = accuracy,
             bearingDegrees = if (location.hasBearing()) location.bearing else 0f,
             satellitesUsed = lastSatellitesUsed,
             satellitesVisible = lastSatellitesVisible,
             stepsInLastFiveSeconds = stepsInLastFiveSeconds(now),
         )
         lastAcceptedSpeedMps = sample.speedMps?.coerceAtLeast(0.0) ?: lastAcceptedSpeedMps
+        // Two gates, in order:
+        //  1. GpsStateMachine.acceptForTrack decides whether this accuracy is worth recording at
+        //     all — tight fixes always, loose ones only once the tight ones have dried up.
+        //  2. The filter stays the spike/teleport/zero-velocity guard and the hard ceiling.
+        // Without gate 1 a 34 m fix was recorded a second after a 6 m one, dragging the track
+        // sideways; without the relaxation a walk under trees recorded nothing at all.
+        val accuracyAccepted = GpsStateMachine.acceptForTrack(
+            accuracyM = accuracy,
+            nowWallMs = now,
+            bestRecentAccuracyM = bestRecentAccuracy,
+            lastAcceptedWallMs = lastAcceptedWallMs,
+            hasAcceptedAny = gpsFilter.acceptedPointCount > 0,
+            ceilingAccuracyM = settings.sensors.maxGpsAccuracyM.toFloat(),
+        )
+        if (!accuracyAccepted) {
+            publishState()
+            return
+        }
         val decision = gpsFilter.process(sample, now)
         if (decision.accepted && decision.point != null) {
             hadFix = true
@@ -631,6 +771,7 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
             }
             acceptedAccuracySum += sample.accuracyM
             acceptedAccuracyCount++
+            lastAcceptedWallMs = now
             synchronized(gpsLock) {
                 pendingGpsDistanceM += point.segmentDistanceM
             }
@@ -760,53 +901,44 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
-    private fun computePhase(nowWall: Long): LocationPhase {
-        if (!gpsAllowed) return LocationPhase.DISABLED
-        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
-        if (!fine) return LocationPhase.DISABLED
-        if (!locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) return LocationPhase.DISABLED
-        // A background-started session cannot legally use while-in-use location yet.
-        if (!holdsLocationType()) return LocationPhase.DISABLED
-        if (lastFixWallMs == 0L) return LocationPhase.ACQUIRING
-        val age = nowWall - lastFixWallMs
-        val accuracy = lastAccuracy ?: 999f
-        if (age <= 12_000L && accuracy <= settings.sensors.maxGpsAccuracyM && hadFix) {
-            return LocationPhase.LOCKED
-        }
-        return if (hadFix && workout?.countsSteps != false) {
-            LocationPhase.WEAK_PEDOMETER_FALLBACK
-        } else {
-            LocationPhase.ACQUIRING
-        }
-    }
+    /**
+     * Phase reported by the UI.
+     *
+     * Delegated to [GpsStateMachine] so "approximate only", "location off", "background-start
+     * restriction" and "still acquiring" stay distinguishable — they used to all collapse into
+     * DISABLED, which is why a phone that simply needed precise location looked broken.
+     */
+    private fun computePhase(nowWall: Long): LocationPhase =
+        GpsStateMachine.decide(gpsInputs(nowWall), nowWall).phase
 
     private fun projectPhase(phase: LocationPhase): LocationPhase {
-        if (!gpsAllowed) return LocationPhase.DISABLED
-        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
-        if (!fine) return LocationPhase.DISABLED
-        if (!locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) return LocationPhase.DISABLED
-        if (!holdsLocationType()) return LocationPhase.DISABLED
-        return phase
+        // Phase already accounts for permissions and the FGS type; a DISABLED phase stays
+        // disabled regardless of what the caller asks to project.
+        val plan = currentPlan()
+        return if (plan.phase == LocationPhase.DISABLED || plan.phase == LocationPhase.PRECISE_LOCATION_OFF) {
+            plan.phase
+        } else {
+            phase
+        }
     }
 
     private fun locationState(nowWall: Long): LocationState {
         val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
-        val provider = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
-        val phase = if (!gpsAllowed) {
-            LocationPhase.DISABLED
-        } else {
-            computePhase(nowWall)
-        }
+        val provider = runCatching {
+            locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+        }.getOrDefault(false)
+        val phase = computePhase(nowWall)
         return LocationState(
             phase = phase,
             satellitesUsed = lastSatellitesUsed,
             satellitesVisible = lastSatellitesVisible,
+            // Reported even while acquiring: a weak fix on screen is the difference between
+            // "the chip is working, badly" and "the chip is dead".
             accuracyMeters = lastAccuracy,
             source = when {
                 !gpsAllowed -> "pedometer-only setting"
+                gpsAttached && fusedAttached -> "GNSS + fused fallback"
                 gpsAttached -> "GNSS"
                 !holdsLocationType() -> LocationState.SOURCE_AWAITING_VISIBILITY
                 else -> "none"
@@ -1131,6 +1263,9 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
     }
 
     companion object {
+        /** How often the provider attachment is re-evaluated while a session runs. */
+        private const val GPS_REFRESH_INTERVAL_MS = 1_000L
+
         const val ACTION_START = "com.opentrack.health.action.START_WORKOUT"
         const val ACTION_PAUSE = "com.opentrack.health.action.PAUSE_WORKOUT"
         const val ACTION_RESUME = "com.opentrack.health.action.RESUME_WORKOUT"

@@ -1,7 +1,9 @@
 package com.opentrack.health.ui.detail
 
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,12 +14,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
@@ -67,6 +68,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.opentrack.health.domain.engine.RouteGeometry
 import com.opentrack.health.domain.model.ReliabilityTier
 import com.opentrack.health.domain.model.UnitSystem
 import com.opentrack.health.ui.common.UiFormat
@@ -75,9 +77,10 @@ import com.opentrack.health.ui.components.ReliabilityBadge
 import com.opentrack.health.ui.components.ReliabilityCard
 import com.opentrack.health.ui.components.RouteMap
 import com.opentrack.health.ui.components.SectionHeader
+import com.opentrack.health.ui.components.TrendLineChart
+import com.opentrack.health.ui.components.paceColorFor
 import org.osmdroid.tileprovider.cachemanager.CacheManager
 import org.osmdroid.util.BoundingBox
-import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -88,7 +91,8 @@ fun DetailScreen(
     onDeleted: () -> Unit,
 ) {
     val detail by viewModel.detail.collectAsStateWithLifecycle()
-    val splits by viewModel.splits.collectAsStateWithLifecycle()
+    val analysis by viewModel.analysis.collectAsStateWithLifecycle()
+    val splits = analysis.splits
     val catalog by viewModel.catalog.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
@@ -219,6 +223,13 @@ fun DetailScreen(
         val trimStartMs = trimBaseStart + (span * trimStartFraction).toLong()
         val trimEndMs = trimBaseStart + (span * trimEndFraction).toLong()
 
+        // The sliders fire on every frame of a drag, so the preview is computed in the ViewModel
+        // on Dispatchers.Default rather than by walking the track here.
+        val trimPreview by viewModel.trimPreview.collectAsStateWithLifecycle()
+        LaunchedEffect(trimStartMs, trimEndMs) {
+            viewModel.updateTrimPreview(trimStartMs, trimEndMs)
+        }
+
         LazyColumn(
             modifier = Modifier.padding(padding),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
@@ -264,12 +275,12 @@ fun DetailScreen(
                 }
             }
 
-            if (detail?.route.orEmpty().size >= 2) {
+            if (analysis.mapPlan.rawPointCount >= 2) {
                 item {
                     Card(shape = RoundedCornerShape(20.dp)) {
                         Column {
                             RouteMap(
-                                route = detail?.route.orEmpty(),
+                                plan = analysis.mapPlan,
                                 onMapReady = { mapView = it },
                             )
                             Row(
@@ -279,7 +290,7 @@ fun DetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    "${detail?.route.orEmpty().size} GPS points",
+                                    "${analysis.mapPlan.rawPointCount} GPS points",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.weight(1f),
@@ -288,12 +299,15 @@ fun DetailScreen(
                                     enabled = !caching && mapView != null,
                                     onClick = {
                                         val map = mapView ?: return@OutlinedButton
-                                        val points = detail?.route.orEmpty()
-                                        if (points.size < 2) return@OutlinedButton
+                                        val bounds = analysis.mapPlan.bounds ?: return@OutlinedButton
+                                        if (!bounds.hasSpan) return@OutlinedButton
                                         caching = true
                                         runCatching {
-                                            val box = BoundingBox.fromGeoPoints(
-                                                points.map { GeoPoint(it.latitude, it.longitude) },
+                                            val box = BoundingBox(
+                                                bounds.maxLatitude,
+                                                bounds.maxLongitude,
+                                                bounds.minLatitude,
+                                                bounds.minLongitude,
                                             ).increaseByScale(1.4f)
                                             // Without the callback the button stayed disabled on
                                             // "Caching…" forever, because nothing ever cleared it.
@@ -332,6 +346,12 @@ fun DetailScreen(
                                 ) {
                                     Text(if (caching) "Caching…" else "Cache offline")
                                 }
+                            }
+                            if (analysis.paceLegend.isNotEmpty()) {
+                                PaceLegend(
+                                    bands = analysis.paceLegend,
+                                    imperial = imperial,
+                                )
                             }
                         }
                     }
@@ -398,6 +418,26 @@ fun DetailScreen(
                 )
             }
 
+            // Only rendered when the track actually carried altitude. A flat line drawn from
+            // missing data would claim a profile the workout never had.
+            if (analysis.elevationProfile.size >= 2) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                        shape = RoundedCornerShape(18.dp),
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            SectionHeader(title = "Elevation profile")
+                            TrendLineChart(
+                                values = analysis.elevationProfile,
+                                labels = emptyList(),
+                                height = 120,
+                            )
+                        }
+                    }
+                }
+            }
+
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -435,6 +475,28 @@ fun DetailScreen(
                                 "Start ${UiFormat.time(trimStartMs)}  •  Finish ${UiFormat.time(trimEndMs)}",
                                 style = MaterialTheme.typography.labelMedium,
                             )
+                            val preview = trimPreview
+                            if (preview != null) {
+                                Text(
+                                    if (preview.valid) {
+                                        val distance = UiFormat.distance(preview.distanceM, imperial)
+                                        "Keeps $distance • ${UiFormat.duration(preview.durationMs)}" +
+                                            if (preview.elevationGainM > 0.5) {
+                                                " • ${preview.elevationGainM.toInt()} m climb"
+                                            } else {
+                                                ""
+                                            }
+                                    } else {
+                                        "That window is too short to keep"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (preview.valid) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    } else {
+                                        MaterialTheme.colorScheme.error
+                                    },
+                                )
+                            }
                             Text("Start", style = MaterialTheme.typography.labelSmall)
                             Slider(
                                 value = trimStartFraction,
@@ -455,9 +517,10 @@ fun DetailScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End,
                             ) {
-                                TextButton(onClick = {
-                                    viewModel.trim(trimStartMs, trimEndMs)
-                                }) { Text("Apply trim") }
+                                TextButton(
+                                    onClick = { viewModel.trim(trimStartMs, trimEndMs) },
+                                    enabled = trimPreview?.valid != false,
+                                ) { Text("Apply trim") }
                             }
                         }
                     }
@@ -465,7 +528,13 @@ fun DetailScreen(
             }
 
             if (splits.isNotEmpty()) {
-                item { SectionHeader(title = "Splits") }
+                // The split length follows the unit system, so the header says which one rather
+                // than leaving a mile split looking like a short kilometre.
+                item {
+                    SectionHeader(
+                        title = if (unit == UnitSystem.IMPERIAL) "Mile splits" else "Kilometre splits",
+                    )
+                }
                 item {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -557,6 +626,53 @@ fun DetailScreen(
                 viewModel.reassign(it)
                 showReassign = false
             },
+        )
+    }
+}
+
+/**
+ * Colour key for the route.
+ *
+ * The five bands are derived from this track's own pace range, so the legend has to show the
+ * actual paces rather than fixed thresholds — otherwise the same colour would mean a different
+ * speed on every workout.
+ */
+@Composable
+private fun PaceLegend(
+    bands: List<RouteGeometry.PaceLegendEntry>,
+    imperial: Boolean,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        bands.forEach { band ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(width = 14.dp, height = 4.dp)
+                        .background(paceColorFor(band.colorIndex), RoundedCornerShape(2.dp)),
+                )
+                Spacer(Modifier.width(3.dp))
+                Text(
+                    UiFormat.pace(band.minSecPerKm, imperial),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Text(
+            "fast",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }

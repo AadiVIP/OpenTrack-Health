@@ -1,5 +1,6 @@
 package com.opentrack.health.ui.sync
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +32,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,11 +56,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentrack.health.health.HealthAvailability
+import com.opentrack.health.health.HealthAvailabilityMapper
+import com.opentrack.health.ui.common.HealthConnectLauncher
 import com.opentrack.health.ui.common.UiFormat
 import com.opentrack.health.ui.components.ChipLabel
 import com.opentrack.health.ui.components.ChipRow
 import com.opentrack.health.ui.components.InlineNote
 import com.opentrack.health.ui.components.SectionHeader
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,6 +84,15 @@ fun SyncScreen(
     val lastResult by viewModel.lastResult.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showDetail by remember { mutableStateOf<com.opentrack.health.data.local.entity.SyncLogEntity?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    // Every outbound intent is allowed to fail: on an Android 13 phone with no Play Store, or a
+    // Health Connect build without the permission activity, startActivity throws. A snackbar is
+    // the difference between "nothing happened" and knowing why.
+    fun notify(message: String) {
+        scope.launch { snackbarHostState.showSnackbar(message) }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         PermissionController.createRequestPermissionResultContract(),
@@ -90,6 +106,7 @@ fun SyncScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Health Connect") },
@@ -129,18 +146,14 @@ fun SyncScreen(
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    when (availability) {
-                                        HealthAvailability.AVAILABLE -> "Health Connect available"
-                                        HealthAvailability.UPDATE_REQUIRED -> "Health Connect needs an update"
-                                        HealthAvailability.NOT_SUPPORTED -> "Health Connect not installed"
-                                    },
+                                    HealthAvailabilityMapper.headline(availability),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
                                     when {
                                         availability != HealthAvailability.AVAILABLE ->
-                                            "Install or update Health Connect to sync. All tracking works without it."
+                                            HealthAvailabilityMapper.detail(availability)
                                         permissions.granted ->
                                             "Permissions granted. Writes are idempotent with stable client record ids."
                                         else ->
@@ -155,43 +168,34 @@ fun SyncScreen(
                         when {
                             availability == HealthAvailability.UPDATE_REQUIRED -> {
                                 Button(onClick = {
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(
-                                                Intent.ACTION_VIEW,
-                                                Uri.parse("market://details?id=com.google.android.apps.healthdata"),
-                                            ),
-                                        )
-                                    }.onFailure {
-                                        context.startActivity(
-                                            Intent(
-                                                Intent.ACTION_VIEW,
-                                                Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata"),
-                                            ),
-                                        )
+                                    if (!HealthConnectLauncher.openPlayStore(context)) {
+                                        notify("No Play Store on this device — install Health Connect manually")
                                     }
-                                }) { Text("Update Health Connect") }
+                                }) { Text("Install / Update Health Connect") }
                             }
-                            availability == HealthAvailability.NOT_SUPPORTED -> {
-                                OutlinedButton(onClick = {
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(
-                                                Intent.ACTION_VIEW,
-                                                Uri.parse("market://details?id=com.google.android.apps.healthdata"),
-                                            ),
-                                        )
-                                    }
-                                }) { Text("Get Health Connect") }
-                            }
+                            // Nothing to press on NOT_SUPPORTED: the OS has no Health Connect at
+                            // all, so a Play Store button would just confuse. The detail text
+                            // above already says the app works fully offline without it.
+                            availability == HealthAvailability.NOT_SUPPORTED -> Unit
                             !permissions.granted -> {
-                                Button(onClick = { permissionLauncher.launch(viewModel.requiredPermissions) }) {
-                                    Text("Grant Health Connect permissions")
-                                }
+                                Button(onClick = {
+                                    // The contract can throw ActivityNotFoundException when the
+                                    // provider is present but its permission activity is not —
+                                    // common on Android 13 builds. Never let that be silent.
+                                    try {
+                                        permissionLauncher.launch(viewModel.requiredPermissions)
+                                    } catch (e: ActivityNotFoundException) {
+                                        notify("Health Connect permissions screen is unavailable")
+                                    } catch (e: SecurityException) {
+                                        notify("Health Connect refused the permission request")
+                                    }
+                                }) { Text("Grant Health Connect permissions") }
                             }
                             else -> {
                                 OutlinedButton(onClick = {
-                                    runCatching { context.startActivity(Intent("android.health.connect.action.HEALTH_HOME_SETTINGS")) }
+                                    if (!HealthConnectLauncher.openSettings(context)) {
+                                        notify("Health Connect settings are unavailable on this build")
+                                    }
                                 }) { Text("Open Health Connect settings") }
                             }
                         }

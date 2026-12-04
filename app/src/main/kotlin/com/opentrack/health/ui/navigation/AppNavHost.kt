@@ -172,8 +172,14 @@ fun AppNavHost(
                 LiveWorkoutScreen(
                     onClose = { navController.popBackStack() },
                     onFinished = { id ->
-                        navController.popBackStack()
-                        navController.navigate(Routes.detail(id))
+                        // popBackStack() followed by navigate() leaves the live screen on the
+                        // back stack for a frame, so the crossfade ran between two full screens
+                        // and the summary appeared behind a dimmed leftover. A single navigate
+                        // with popUpTo(LIVE, inclusive) removes it atomically.
+                        navController.navigate(Routes.detail(id)) {
+                            popUpTo(Routes.LIVE) { inclusive = true }
+                            launchSingleTop = true
+                        }
                     },
                 )
             }

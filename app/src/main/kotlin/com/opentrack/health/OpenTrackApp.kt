@@ -11,6 +11,7 @@ import com.opentrack.health.data.repository.WorkoutRepository
 import com.opentrack.health.detection.ActivityDetectionCoordinator
 import com.opentrack.health.health.HealthSyncScheduler
 import com.opentrack.health.steps.PassiveStepTracker
+import com.opentrack.health.ui.components.configureOsmdroid
 import com.opentrack.health.widget.WidgetRefreshWorker
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
@@ -18,7 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import org.osmdroid.config.Configuration as OsmConfiguration
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -45,10 +46,12 @@ class OpenTrackApp : Application(), Configuration.Provider {
         // initialization path. It runs after Hilt has injected workerFactory.
         WorkManager.initialize(this, workManagerConfiguration)
         createNotificationChannels()
-        OsmConfiguration.getInstance().apply {
-            userAgentValue = packageName
-            osmdroidBasePath = cacheDir
-            osmdroidTileCache = java.io.File(cacheDir, "osmdroid-tiles")
+        appScope.launch {
+            // osmdroid's configuration touches the filesystem (it creates the tile cache
+            // directories), so it is done off the main thread. RouteMap calls the same function
+            // again before creating a MapView, so the map is never built against a half-applied
+            // configuration if the user opens a workout before this finishes.
+            withContext(Dispatchers.IO) { configureOsmdroid(this@OpenTrackApp) }
         }
         appScope.launch {
             runCatching { workoutRepository.cleanupOrphanPoints() }

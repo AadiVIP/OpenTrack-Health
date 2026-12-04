@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentrack.health.domain.model.Goals
+import com.opentrack.health.ui.common.Plural
 import com.opentrack.health.ui.common.UiFormat
 import com.opentrack.health.ui.components.ChipLabel
 import com.opentrack.health.ui.components.ChipRow
@@ -230,7 +231,7 @@ fun InsightsScreen(
                 RecordCard(
                     icon = Icons.Rounded.LocalFireDepartment,
                     title = "Step streak",
-                    value = "${summary.stepStreak} days",
+                    value = Plural.days(summary.stepStreak),
                     modifier = Modifier.weight(1f),
                 )
             }

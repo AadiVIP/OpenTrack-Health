@@ -52,9 +52,16 @@
     <uses-feature android:name="android.hardware.sensor.stepdetector" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.barometer" android:required="false" />
 
+    <!-- Android 11+ package visibility: without these entries the Health Connect provider is
+         invisible to us, so getSdkStatus reports "not installed" on a device that has it. -->
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
         <package android:name="com.android.healthconnect" />
+        <!-- Needed so the Play Store fallback intent resolves on Android 11+. -->
+        <package android:name="com.android.vending" />
+        <intent>
+            <action android:name="android.health.connect.action.HEALTH_HOME_SETTINGS" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
@@ -84,11 +91,20 @@
             </intent-filter>
         </activity>
 
+        <!-- Privacy rationale.
+             Android 13 (Health Connect as a separate Play Store app) requires the androidx
+             ACTION_SHOW_PERMISSIONS_RATIONALE action; Android 14+ moved to the platform
+             VIEW_PERMISSION_USAGE action with the HEALTH_PERMISSIONS category. Both filters are
+             declared so the same alias serves either OS, and the Health Connect setup flow can
+             open a rationale instead of failing to resolve an activity. -->
         <activity-alias
             android:name="ViewPermissionUsageActivity"
             android:exported="true"
             android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
             android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS" />

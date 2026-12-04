@@ -104,9 +104,24 @@ fun SensorsScreen(
             item {
                 DiagnosticsCard(title = "Location") {
                     StatusLine("GPS provider", state.gpsProvider)
+                    StatusLine("Fused provider (fallback)", state.fusedProvider)
                     StatusLine("Network provider", state.networkProvider)
-                    StatusLine("Fine location permission", state.fineLocation)
+                    StatusLine("Precise location granted", state.fineLocation)
+                    StatusLine("Approximate location granted", state.coarseLocation)
+                    StatusLine("Location usable", state.locationUsable)
                     StatusLine("Background location (for auto-start)", state.backgroundLocation)
+                    // The exact line a support conversation needs: GPS off plus fine granted
+                    // versus GPS on but only coarse granted look identical on screen otherwise.
+                    InfoLine(
+                        "GPS source",
+                        when {
+                            state.locationUsable && state.gpsProvider -> "GPS_PROVIDER active"
+                            state.locationUsable && state.fusedProvider -> "GPS quiet — FUSED_PROVIDER warm-up"
+                            state.coarseLocation && !state.fineLocation -> "Approximate only — precise location off"
+                            !state.locationUsable -> "Location switch off"
+                            else -> "No provider available"
+                        },
+                    )
                     InfoLine("Last fix", state.lastFixTimeMs?.let { UiFormat.dateTime(it) } ?: "No fix in provider cache")
                     InfoLine("Last fix age", UiFormat.relativeAge(state.lastFixAgeMs))
                     InfoLine("Accuracy", state.lastFixAccuracy?.let { "±${it.toInt()} m" } ?: "—")

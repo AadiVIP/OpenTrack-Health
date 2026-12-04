@@ -126,7 +126,12 @@ data class SensorSettings(
     val pedometerEnabled: Boolean = true,
     val gpsMinTimeMs: Long = 1_000L,
     val gpsMinDistanceM: Float = 1.0f,
-    val maxGpsAccuracyM: Double = 25.0,
+    /**
+     * Accuracy ceiling for a recorded point. 35 m rather than 25 m: budget GNSS hardware on
+     * Android 13 phones routinely sits between 25 and 35 m under tree cover, and a 25 m ceiling
+     * produced workouts with no track at all rather than a slightly loose one.
+     */
+    val maxGpsAccuracyM: Double = 35.0,
 )
 
 @Serializable

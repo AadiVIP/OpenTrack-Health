@@ -10,22 +10,60 @@ import com.opentrack.health.data.local.entity.WorkoutTrackPointEntity
 import com.opentrack.health.data.prefs.UserPreferencesRepository
 import com.opentrack.health.data.repository.CatalogRepository
 import com.opentrack.health.data.repository.WorkoutRepository
+import com.opentrack.health.domain.engine.MapRenderPlan
+import com.opentrack.health.domain.engine.RouteGeometry
+import com.opentrack.health.domain.engine.RoutePointData
 import com.opentrack.health.domain.engine.WorkoutAnalyzer
 import com.opentrack.health.domain.engine.WorkoutSplit
 import com.opentrack.health.domain.model.AppSettings
 import com.opentrack.health.domain.model.CatalogWorkout
+import com.opentrack.health.domain.model.RoutePointSummary
+import com.opentrack.health.domain.model.UnitSystem
 import com.opentrack.health.domain.model.WorkoutDetail
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/**
+ * Everything the detail screen draws, computed off the main thread.
+ *
+ * The screen previously mapped, re-timed and re-split a 2 000-point track during composition.
+ * On a 33-minute walk that meant a freeze mid-crossfade and, on a 3 GB phone, a kill. All of it
+ * now happens on [Dispatchers.Default] behind immutable flows.
+ */
+data class DetailAnalysis(
+    val splits: List<WorkoutSplit> = emptyList(),
+    val mapPlan: MapRenderPlan = MapRenderPlan.EMPTY,
+    val elevationProfile: List<Float> = emptyList(),
+    /** Pace window per colour band, for the map legend. */
+    val paceLegend: List<RouteGeometry.PaceLegendEntry> = emptyList(),
+    val totalPoints: Int = 0,
+    val ready: Boolean = false,
+)
+
+/** What the trim sliders would produce, computed without touching the database. */
+data class TrimPreview(
+    val startMs: Long,
+    val endMs: Long,
+    val distanceM: Double,
+    val durationMs: Long,
+    val elevationGainM: Double,
+    /** Null while the window is too short or contains too few points to be a valid trim. */
+    val valid: Boolean,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class DetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -55,34 +93,122 @@ class DetailViewModel @Inject constructor(
         workoutRepository.observePoints(workoutId)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val splits: StateFlow<List<WorkoutSplit>> = combine(detail, points) { current, route ->
+    /**
+     * The single computed state the screen reads.
+     *
+     * combine + flowOn means the mapping, the split calculation, the polyline grouping and the
+     * elevation decimation all run on a background dispatcher; the UI only ever sees the finished
+     * immutable result.
+     */
+    val analysis: StateFlow<DetailAnalysis> = combine(detail, points, settings) { current, route, prefs ->
         val session = current?.session
         if (session == null || route.size < 2) {
-            emptyList()
+            DetailAnalysis(totalPoints = route.size, ready = true)
         } else {
-            WorkoutAnalyzer.trim(
-                points = route.map {
-                    com.opentrack.health.domain.engine.RoutePointData(
-                        timestampMs = it.timestampMs,
-                        latitude = it.latitude,
-                        longitude = it.longitude,
-                        altitudeM = it.smoothedAltitudeM ?: it.altitudeM,
-                        accuracyM = it.accuracyM,
-                        speedMps = it.speedMps,
-                        segmentDistanceM = it.segmentDistanceM,
-                        cumulativeDistanceM = it.cumulativeDistanceM,
-                        cumulativeSteps = it.cumulativeSteps,
-                        activeElapsedMs = it.activeElapsedMs,
-                    )
-                },
-                trimStartMs = session.startTimeMs,
-                trimEndMs = session.endTimeMs,
-            )?.splits.orEmpty()
+            analyse(
+                session = session,
+                route = route,
+                // Splits follow the unit system: a mile split for an imperial user, a kilometre
+                // split otherwise. Computing kilometre splits and relabelling them was wrong.
+                splitMeters = if (prefs.profile.unitSystem == UnitSystem.IMPERIAL) 1609.344 else 1_000.0,
+            )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailAnalysis())
+
+    /**
+     * The mapped track, kept in a flow so the preview recomputes when the track loads rather than
+     * waiting for the user to nudge a slider.
+     */
+    private val routeData = MutableStateFlow<List<RoutePointData>>(emptyList())
+    private val trimWindow = MutableStateFlow<Pair<Long, Long>?>(null)
+
+    /**
+     * Preview statistics for the current trim sliders.
+     *
+     * Recalculated off the main thread whenever the window moves; the slider itself only writes a
+     * pair of longs, so dragging stays smooth even on a 3 000-point track.
+     */
+    val trimPreview: StateFlow<TrimPreview?> = combine(trimWindow, routeData) { window, route ->
+        val (start, end) = window ?: return@combine null
+        if (route.size < 2) return@combine null
+        val summary = WorkoutAnalyzer.trim(route, start, end)
+        TrimPreview(
+            startMs = start,
+            endMs = end,
+            distanceM = summary?.distanceM ?: 0.0,
+            durationMs = summary?.activeDurationMs ?: 0L,
+            elevationGainM = summary?.elevationGainM ?: 0.0,
+            valid = summary != null,
+        )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun updateTrimPreview(startMs: Long, endMs: Long) {
+        trimWindow.value = startMs to endMs
+    }
+
+    val splits: StateFlow<List<WorkoutSplit>> = analysis
+        .map { it.splits }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val catalog: StateFlow<List<CatalogWorkout>> = flow { emit(catalogRepository.all()) }
+        .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private fun analyse(
+        session: WorkoutSessionEntity,
+        route: List<WorkoutTrackPointEntity>,
+        splitMeters: Double,
+    ): DetailAnalysis {
+        // Both representations are built in one pass. Mapping the track twice was measurable on
+        // a 3 000-point walk, and the map/geometry summary needs only a subset of the fields.
+        val mapped = ArrayList<RoutePointData>(route.size)
+        val summaries = ArrayList<RoutePointSummary>(route.size)
+        route.forEach {
+            val altitude = it.smoothedAltitudeM ?: it.altitudeM
+            mapped.add(
+                RoutePointData(
+                    timestampMs = it.timestampMs,
+                    latitude = it.latitude,
+                    longitude = it.longitude,
+                    altitudeM = altitude,
+                    accuracyM = it.accuracyM,
+                    speedMps = it.speedMps,
+                    segmentDistanceM = it.segmentDistanceM,
+                    cumulativeDistanceM = it.cumulativeDistanceM,
+                    cumulativeSteps = it.cumulativeSteps,
+                    activeElapsedMs = it.activeElapsedMs,
+                ),
+            )
+            summaries.add(
+                RoutePointSummary(
+                    timestampMs = it.timestampMs,
+                    latitude = it.latitude,
+                    longitude = it.longitude,
+                    altitudeM = altitude,
+                    speedMps = it.speedMps,
+                    cumulativeDistanceM = it.cumulativeDistanceM,
+                ),
+            )
+        }
+        this.routeData.value = mapped
+        val summary = WorkoutAnalyzer.trim(
+            points = mapped,
+            trimStartMs = session.startTimeMs,
+            trimEndMs = session.endTimeMs,
+            splitMeters = splitMeters,
+        )
+        return DetailAnalysis(
+            splits = summary?.splits.orEmpty(),
+            mapPlan = RouteGeometry.planFor(summaries),
+            elevationProfile = RouteGeometry.elevationProfile(summaries),
+            paceLegend = RouteGeometry.paceBands(summaries),
+            totalPoints = route.size,
+            ready = true,
+        )
+    }
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message

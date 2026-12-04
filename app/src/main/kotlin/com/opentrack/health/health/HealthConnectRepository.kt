@@ -56,7 +56,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToLong
 
-enum class HealthAvailability { AVAILABLE, UPDATE_REQUIRED, NOT_SUPPORTED }
 data class HealthPermissionState(
     val available: Boolean,
     val granted: Boolean,
@@ -116,14 +115,19 @@ class HealthConnectRepository @Inject constructor(
         } else null
     }.getOrNull()
 
+    /**
+     * Availability is asked with the explicit provider package on purpose.
+     *
+     * Without it the SDK infers the provider, and on Android 13 that inference is what failed on
+     * the Samsung device: the package was simply not visible to us, so the call reported "not
+     * installed" even when it was. Naming the package plus the manifest <queries> entry makes the
+     * answer honest.
+     */
     fun availability(): HealthAvailability {
-        val status = runCatching { HealthConnectClient.getSdkStatus(context) }
-            .getOrDefault(HealthConnectClient.SDK_UNAVAILABLE)
-        return when (status) {
-            HealthConnectClient.SDK_AVAILABLE -> HealthAvailability.AVAILABLE
-            HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> HealthAvailability.UPDATE_REQUIRED
-            else -> HealthAvailability.NOT_SUPPORTED
-        }
+        val status = runCatching {
+            HealthConnectClient.getSdkStatus(context, HealthAvailabilityMapper.PROVIDER_PACKAGE)
+        }.getOrNull()
+        return HealthAvailabilityMapper.fromSdkStatusOrNotSupported(status)
     }
 
     fun permissionContract() = PermissionController.createRequestPermissionResultContract()

@@ -38,7 +38,8 @@ fun BarChart(
     valueSuffix: String = "",
 ) {
     if (values.isEmpty()) return
-    val maxValue = max(values.maxOrNull() ?: 0f, goal ?: 0f).coerceAtLeast(1f)
+    val clean = values.map { if (it.isFinite()) it else 0f }
+    val maxValue = max(clean.maxOrNull() ?: 0f, goal ?: 0f).coerceAtLeast(1f)
     Column(modifier) {
         Canvas(
             modifier = Modifier
@@ -48,10 +49,10 @@ fun BarChart(
             // A zero-width canvas (first composition, or a collapsed parent) makes barSpace 0
             // and left/width NaN-ish; nothing is drawable yet either way.
             if (size.width <= 0f || size.height <= 0f) return@Canvas
-            val barSpace = size.width / values.size
+            val barSpace = size.width / clean.size
             val barWidth = (barSpace * 0.58f).coerceAtLeast(3f)
             val chartHeight = size.height - 10f
-            values.forEachIndexed { index, value ->
+            clean.forEachIndexed { index, value ->
                 val fraction = (value / maxValue).coerceIn(0f, 1f)
                 val barHeight = (chartHeight * fraction).coerceAtLeast(2f)
                 val left = barSpace * index + (barSpace - barWidth) / 2f
@@ -76,8 +77,8 @@ fun BarChart(
         // A 90-day range has 90 bars but room for maybe seven labels. Rendering all of them
         // collapsed every caption into an unreadable sliver, so the axis is thinned to evenly
         // spaced tick indices and the bars keep their own geometry.
-        val tickIndices = axisTicks(values.size)
-        if (tickIndices.isEmpty() || labels.size < values.size) {
+        val tickIndices = axisTicks(clean.size)
+        if (tickIndices.isEmpty() || labels.size < clean.size) {
             // No usable labels; the peak/goal summary below still describes the data.
         } else {
             Row(
@@ -97,7 +98,7 @@ fun BarChart(
                 }
             }
         }
-        val peak = values.maxOrNull() ?: 0f
+        val peak = clean.maxOrNull() ?: 0f
         val suffix = valueSuffix.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
         Text(
             text = "Peak ${peak.toInt()}$suffix" +
@@ -119,8 +120,12 @@ fun TrendLineChart(
     height: Int = 140,
 ) {
     if (values.isEmpty()) return
-    val minValue = values.minOrNull() ?: 0f
-    val maxValue = values.maxOrNull() ?: 0f
+    // NaN or Infinity in the input collapses the min/max to NaN, and every subsequent Offset is
+    // NaN too, so the canvas silently draws nothing. Non-finite samples are dropped here.
+    val clean = values.filter { it.isFinite() }
+    if (clean.isEmpty()) return
+    val minValue = clean.minOrNull() ?: 0f
+    val maxValue = clean.maxOrNull() ?: 0f
     val span = (maxValue - minValue).coerceAtLeast(0.5f)
     Column(modifier) {
         Canvas(
@@ -129,7 +134,7 @@ fun TrendLineChart(
                 .height(height.dp),
         ) {
             if (size.width <= 0f || size.height <= 0f) return@Canvas
-            if (values.size == 1) {
+            if (clean.size == 1) {
                 drawCircle(
                     color = lineColor,
                     radius = 6f,
@@ -137,12 +142,12 @@ fun TrendLineChart(
                 )
                 return@Canvas
             }
-            val xStep = size.width / (values.size - 1)
+            val xStep = size.width / (clean.size - 1)
             val padding = 8f
             val usable = size.height - padding * 2
             fun pointAt(index: Int): Offset {
                 val x = xStep * index
-                val normalized = (values[index] - minValue) / span
+                val normalized = (clean[index] - minValue) / span
                 val y = padding + usable * (1f - normalized)
                 return Offset(x, y)
             }
@@ -152,7 +157,7 @@ fun TrendLineChart(
             line.moveTo(first.x, first.y)
             area.moveTo(first.x, size.height)
             area.lineTo(first.x, first.y)
-            for (i in 1 until values.size) {
+            for (i in 1 until clean.size) {
                 val p = pointAt(i)
                 line.lineTo(p.x, p.y)
                 area.lineTo(p.x, p.y)
@@ -167,27 +172,31 @@ fun TrendLineChart(
                 color = lineColor,
                 style = Stroke(width = 5f, cap = StrokeCap.Round),
             )
-            values.forEachIndexed { index, _ ->
-                if (index == values.lastIndex) {
+            clean.forEachIndexed { index, _ ->
+                if (index == clean.lastIndex) {
                     val p = pointAt(index)
                     drawCircle(color = lineColor, radius = 8f, center = p)
                     drawCircle(color = Color.White, radius = 3f, center = p)
                 }
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            labels.forEachIndexed { index, label ->
-                if (index == 0 || index == labels.lastIndex || labels.size <= 8) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        // Callers that plot a dense series (the elevation profile) pass no labels at all; a
+        // SpaceBetween row of zero children would still reserve vertical space for nothing.
+        if (labels.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                labels.forEachIndexed { index, label ->
+                    if (index == 0 || index == labels.lastIndex || labels.size <= 8) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
