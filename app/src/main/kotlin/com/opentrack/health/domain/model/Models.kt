@@ -123,6 +123,12 @@ data class SensorSettings(
     val autoDetectionEnabled: Boolean = true,
     val minimumSustainedMinutes: Int = 2,
     val autoPauseEnabled: Boolean = true,
+    /**
+     * Standstill seconds before an automatic pause. Range and presets live in [AutoPauseDelay];
+     * this is stored raw so a hand-edited backup with an out-of-range value is clamped on read
+     * rather than rejected wholesale.
+     */
+    val autoPauseDelaySeconds: Int = AutoPauseDelay.DEFAULT_SECONDS,
     val autoEndMinutes: Int = 10,
     val sensorOverride: SensorOverride = SensorOverride.AUTO_FUSION,
     val pedometerEnabled: Boolean = true,

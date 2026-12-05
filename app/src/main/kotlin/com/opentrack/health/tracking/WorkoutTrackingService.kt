@@ -36,6 +36,7 @@ import com.opentrack.health.data.local.entity.WorkoutTrackPointEntity
 import com.opentrack.health.data.prefs.UserPreferencesRepository
 import com.opentrack.health.data.repository.CatalogRepository
 import com.opentrack.health.data.repository.WorkoutRepository
+import com.opentrack.health.domain.engine.AutoPausePolicy
 import com.opentrack.health.domain.engine.CalorieAndStrideCalculator
 import com.opentrack.health.domain.engine.ElevationTracker
 import com.opentrack.health.domain.engine.FusionInput
@@ -50,6 +51,7 @@ import com.opentrack.health.domain.engine.StepAndDistanceFusionEngine
 import com.opentrack.health.domain.engine.WorkoutAnalyzer
 import com.opentrack.health.domain.model.ActivityKind
 import com.opentrack.health.domain.model.AppSettings
+import com.opentrack.health.domain.model.AutoPauseDelay
 import com.opentrack.health.domain.model.CatalogWorkout
 import com.opentrack.health.domain.model.DistanceSource
 import com.opentrack.health.domain.model.LiveWorkoutState
@@ -65,6 +67,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -165,6 +169,13 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
     private var lastAccelMagnitude = 0f
     private val stepSamples = ArrayDeque<Pair<Long, Long>>()
     private var tickJob: Job? = null
+    private var settingsJob: Job? = null
+    /**
+     * Live copy of the standstill threshold. Seeded from the stored setting at start and refreshed
+     * whenever the settings blob changes, so editing the delay mid-workout takes effect on the
+     * next tick instead of on the next session.
+     */
+    private var autoPauseDelay: AutoPauseDelay = AutoPauseDelay.of(AutoPauseDelay.DEFAULT_SECONDS)
     private var wakeLock: PowerManager.WakeLock? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -307,6 +318,7 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
                 return@launch
             }
             settings = loaded.first
+            autoPauseDelay = AutoPauseDelay.of(settings.sensors.autoPauseDelaySeconds)
             workout = catalogWorkout
             sessionId = UUID.randomUUID().toString()
             activityKind = activityKindOf(catalogWorkout)
@@ -375,6 +387,7 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
             refreshGpsAttachment()
             publishState()
             tickJob = serviceScope.launch { tickLoop() }
+            settingsJob = serviceScope.launch { observeSettings() }
             prefs.addRecentWorkout(catalogWorkout.id)
             initTts()
         }
@@ -386,6 +399,20 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
             if (!started) break
             tick()
         }
+    }
+
+    /**
+     * Keeps [autoPauseDelay] in step with the stored setting for the lifetime of the session.
+     *
+     * Only the threshold is adopted here. Re-reading the whole blob would also drag in the GPS
+     * accuracy ceiling and stride mid-workout, which the rest of the session cannot apply without
+     * a restart, so the live listener is deliberately narrow and honest about it.
+     */
+    private suspend fun observeSettings() {
+        prefs.settings
+            .map { AutoPauseDelay.of(it.sensors.autoPauseDelaySeconds) }
+            .distinctUntilChanged()
+            .collect { autoPauseDelay = it }
     }
 
     private var lastGpsRefreshWallMs = 0L
@@ -454,8 +481,13 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
             lastAcceptedSpeedMps = 0.0
         }
 
-        if (!paused && settings.sensors.autoPauseEnabled && (nowElapsed - lastMovementAtElapsedMs) > 10_000L &&
-            (activityKind == ActivityKind.WALK || activityKind == ActivityKind.RUN || activityKind == ActivityKind.CYCLE)
+        if (!paused && AutoPausePolicy.shouldPause(
+                enabled = settings.sensors.autoPauseEnabled,
+                nowElapsedMs = nowElapsed,
+                lastMovementAtElapsedMs = lastMovementAtElapsedMs,
+                activityKind = activityKind,
+                delay = autoPauseDelay,
+            )
         ) {
             autoPause()
         } else if (autoPaused && moving) {
@@ -1237,6 +1269,7 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
         started = false
         running = false
         tickJob?.cancel()
+        settingsJob?.cancel()
         val pointsToSave = synchronized(gpsLock) {
             pendingPoints.toList().also { pendingPoints.clear() }
         }
@@ -1344,6 +1377,7 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
 
     override fun onDestroy() {
         tickJob?.cancel()
+        settingsJob?.cancel()
         if (started) {
             // Last-resort save if the system destroys us mid-workout. finishWorkout hands the
             // write to finalizeScope, which is intentionally not cancelled here.

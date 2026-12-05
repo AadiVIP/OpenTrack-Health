@@ -82,8 +82,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentrack.health.domain.model.AudioCuePresets
+import com.opentrack.health.domain.model.AutoPauseDelay
 import com.opentrack.health.domain.model.BiologicalSex
 import com.opentrack.health.domain.model.Goals
+import com.opentrack.health.domain.model.formatAutoPauseSeconds
 import com.opentrack.health.domain.model.SensorOverride
 import com.opentrack.health.domain.model.ThemeMode
 import com.opentrack.health.domain.model.UnitSystem
@@ -146,6 +148,7 @@ fun SettingsScreen(
     var showProfile by remember { mutableStateOf(false) }
     var showGoals by remember { mutableStateOf(false) }
     var showStride by remember { mutableStateOf(false) }
+    var showAutoPauseCustom by remember { mutableStateOf(false) }
     var pendingRestore by remember { mutableStateOf<Uri?>(null) }
     val imperial = settings.profile.unitSystem == UnitSystem.IMPERIAL
 
@@ -348,10 +351,38 @@ fun SettingsScreen(
                     )
                     SettingSwitch(
                         title = "Auto-pause",
-                        subtitle = "Pause when no movement is detected for 10 seconds.",
+                        subtitle = "Pause when no movement is detected for ${AutoPauseDelay.of(settings.sensors.autoPauseDelaySeconds).describe()}.",
                         checked = settings.sensors.autoPauseEnabled,
                         onCheckedChange = viewModel::setAutoPause,
                     )
+                    if (settings.sensors.autoPauseEnabled) {
+                        val currentDelay = AutoPauseDelay.of(settings.sensors.autoPauseDelaySeconds).seconds
+                        ChipRow {
+                            AutoPauseDelay.PRESETS.forEach { preset ->
+                                FilterChip(
+                                    selected = currentDelay == preset,
+                                    onClick = { viewModel.setAutoPauseDelay(preset) },
+                                    label = { ChipLabel(AutoPauseDelay.of(preset).describeCompact()) },
+                                )
+                            }
+                            // The Custom chip carries the active value when it is not a preset,
+                            // so the row never shows an unrelated number as "Custom (10 s)".
+                            val custom = currentDelay !in AutoPauseDelay.PRESETS
+                            FilterChip(
+                                selected = custom,
+                                onClick = { showAutoPauseCustom = true },
+                                label = {
+                                    ChipLabel(
+                                        if (custom) {
+                                            "Custom (${AutoPauseDelay.of(currentDelay).describeCompact()})"
+                                        } else {
+                                            "Custom"
+                                        },
+                                    )
+                                },
+                            )
+                        }
+                    }
                     // Sliders keep their own state and only commit on release. Writing straight
                     // through would hit DataStore dozens of times per drag, and every write
                     // re-serialises the whole settings blob.
@@ -807,6 +838,17 @@ fun SettingsScreen(
         )
     }
 
+    if (showAutoPauseCustom) {
+        AutoPauseDelayDialog(
+            currentSeconds = AutoPauseDelay.of(settings.sensors.autoPauseDelaySeconds).seconds,
+            onDismiss = { showAutoPauseCustom = false },
+            onSave = { seconds ->
+                viewModel.setAutoPauseDelay(seconds)
+                showAutoPauseCustom = false
+            },
+        )
+    }
+
     pendingRestore?.let { uri ->
         AlertDialog(
             onDismissRequest = { pendingRestore = null },
@@ -1163,4 +1205,64 @@ private fun BiologicalSex.label(): String = when (this) {
     BiologicalSex.MALE -> "Male"
     BiologicalSex.FEMALE -> "Female"
     BiologicalSex.UNSPECIFIED -> "Unspecified"
+}
+
+/**
+ * Numeric seconds entry for a non-preset auto-pause delay.
+ *
+ * Validation is inline rather than on save: an out-of-range number keeps the Save button
+ * disabled and shows the range underneath, because the alternative — accepting the tap,
+ * clamping silently and closing — tells the user nothing about what was actually stored.
+ */
+@Composable
+private fun AutoPauseDelayDialog(
+    currentSeconds: Int,
+    onDismiss: () -> Unit,
+    onSave: (Int) -> Unit,
+) {
+    var text by remember(currentSeconds) { mutableStateOf(currentSeconds.toString()) }
+    val parsed = AutoPauseDelay.parse(text)
+    val showError = text.isNotBlank() && parsed == null
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Custom auto-pause") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { input -> text = input.filter(Char::isDigit).take(3) },
+                    label = { Text("Seconds without movement") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                    ),
+                    isError = showError,
+                    supportingText = {
+                        Text(
+                            if (showError) {
+                                "Enter between ${AutoPauseDelay.MIN_SECONDS} and ${AutoPauseDelay.MAX_SECONDS} seconds."
+                            } else {
+                                "Between ${AutoPauseDelay.MIN_SECONDS} and ${AutoPauseDelay.MAX_SECONDS} seconds."
+                            },
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                parsed?.let {
+                    Text(
+                        "Pauses after ${formatAutoPauseSeconds(it)} without movement.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { parsed?.let(onSave) },
+                enabled = parsed != null,
+            ) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

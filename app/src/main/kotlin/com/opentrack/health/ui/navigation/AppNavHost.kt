@@ -84,6 +84,9 @@ fun AppNavHost(
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+    // Every tab tap and every in-screen cross-tab shortcut runs through this one function, so
+    // there is a single definition of "go to a tab" in the app.
+    val openTab: (String) -> Unit = { route -> navController.execute(TabNavigation.planFor(currentRoute, route)) }
     // A nested route still belongs to a tab (Wellness to Today, Sync to Settings), so the bar
     // stays visible and the owning tab stays highlighted. Otherwise tapping the tab you were
     // already in did nothing at all, which is the bug this fixes.
@@ -102,44 +105,7 @@ fun AppNavHost(
                     topLevelDestinations.forEach { destination ->
                         NavigationBarItem(
                             selected = currentTab == destination.route,
-                            onClick = {
-                                when (TabNavigation.actionFor(currentRoute, destination.route)) {
-                                    // Already in this tab, possibly on a nested screen: pop back
-                                    // to the tab root. Without this the tap was a no-op and the
-                                    // only escape was the system back gesture.
-                                    TabAction.POP_TO_ROOT -> {
-                                        // Already at the tab root: nothing to pop, and calling
-                                        // navigate() here would rebuild the screen for no reason.
-                                        if (currentRoute != destination.route) {
-                                            val popped = navController.popBackStack(
-                                                destination.route,
-                                                inclusive = false,
-                                            )
-                                            // A tab root that was never on the stack (deep link)
-                                            // still needs a real navigation, otherwise the tap
-                                            // does nothing at all.
-                                            if (!popped) {
-                                                navController.navigate(destination.route) {
-                                                    popUpTo(navController.graph.findStartDestination().id) {
-                                                        saveState = true
-                                                    }
-                                                    launchSingleTop = true
-                                                    restoreState = true
-                                                }
-                                            }
-                                        }
-                                    }
-                                    TabAction.SELECT -> {
-                                        navController.navigate(destination.route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    }
-                                }
-                            },
+                            onClick = { openTab(destination.route) },
                             icon = { Icon(destination.icon, contentDescription = null) },
                             label = {
                                 // Five tabs on a 360 dp screen at a raised font scale is tight.
@@ -175,10 +141,10 @@ fun AppNavHost(
                     // [dashboard, catalog] while the bar highlighted Workouts, so tapping Today
                     // afterwards was a no-op; switching tabs keeps the bar and the screen in
                     // agreement and makes Today reachable again with one tap.
-                    onOpenCatalog = { navController.navigateToTab(Routes.CATALOG) },
-                    onOpenHistory = { navController.navigate(Routes.HISTORY) },
+                    onOpenCatalog = { openTab(Routes.CATALOG) },
+                    onOpenHistory = { openTab(Routes.HISTORY) },
                     onOpenWellness = { navController.navigate(Routes.WELLNESS) },
-                    onOpenInsights = { navController.navigate(Routes.INSIGHTS) },
+                    onOpenInsights = { openTab(Routes.INSIGHTS) },
                     onOpenLive = { navController.navigate(Routes.LIVE) },
                     onOpenWorkout = { navController.navigate(Routes.LIVE) },
                     onOpenDetail = { id -> navController.navigate(Routes.detail(id)) },
@@ -196,7 +162,7 @@ fun AppNavHost(
             }
             composable(Routes.INSIGHTS) {
                 InsightsScreen(
-                    onOpenHistory = { navController.navigateToTab(Routes.HISTORY) },
+                    onOpenHistory = { openTab(Routes.HISTORY) },
                 )
             }
             composable(Routes.SETTINGS) {
@@ -204,7 +170,7 @@ fun AppNavHost(
                     onOpenSensors = { navController.navigate(Routes.SENSORS) },
                     onOpenSync = { navController.navigate(Routes.SYNC) },
                     onOpenWellness = { navController.navigate(Routes.WELLNESS) },
-                    onOpenInsights = { navController.navigateToTab(Routes.INSIGHTS) },
+                    onOpenInsights = { openTab(Routes.INSIGHTS) },
                     onReplayOnboarding = {
                         navController.popBackStack(Routes.DASHBOARD, inclusive = false)
                     },
@@ -248,15 +214,42 @@ fun AppNavHost(
 }
 
 /**
- * Cross-tab navigation that keeps the bottom bar honest.
+ * Executes a [TabPlan] on the live back stack.
  *
- * Switching tabs from inside another tab must replace the stack rather than stack tabs on top of
- * each other, otherwise a few hops leave five tabs' worth of screens behind one back press.
+ * `Stay` deliberately does nothing: re-navigating to the screen you are on rebuilt it for no
+ * reason, which is what made a tap on the current tab feel like a flicker.
+ *
+ * `PopToRoot` is always a pop and never a navigate. For the start destination that is not merely
+ * an optimisation — `navigate(start) { restoreState = true }` replays whatever the last tab saved
+ * under the start destination's id, which is exactly how tapping Today used to land on Insights.
+ *
+ * `Switch` keeps the canonical tab-replacement options, so hopping between tabs replaces the
+ * stack rather than growing it, while each tab keeps its own scroll position via `saveState`.
+ * `restoreState` is safe here because the target is never the start destination (that case is
+ * handled as a pop above), so it can only restore its own tab's stack.
  */
-private fun NavHostController.navigateToTab(route: String) {
-    navigate(route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
+private fun NavHostController.execute(plan: TabPlan) {
+    when (plan) {
+        TabPlan.Stay -> Unit
+        is TabPlan.PopToRoot -> {
+            // Already at that root: nothing to pop. `popBackStack` returns false for an empty
+            // pop, so without this guard the fallback below would rebuild the screen.
+            if (currentDestination?.route == plan.route) return
+            if (!popBackStack(plan.route, inclusive = false)) {
+                // The route is not on the stack at all — a deep link straight into a nested
+                // screen. Repair the stack with a plain navigation; deliberately no
+                // `restoreState`, since the whole point of this path is that there is no saved
+                // state worth replaying.
+                navigate(plan.route) {
+                    popUpTo(graph.findStartDestination().id) { inclusive = false }
+                    launchSingleTop = true
+                }
+            }
+        }
+        is TabPlan.Switch -> navigate(plan.route) {
+            popUpTo(graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
     }
 }

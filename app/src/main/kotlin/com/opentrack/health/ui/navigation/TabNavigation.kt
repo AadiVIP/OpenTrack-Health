@@ -1,24 +1,50 @@
 package com.opentrack.health.ui.navigation
 
 /**
- * Which bottom-bar tab owns a route, and what tapping a tab should do.
+ * What a tap on a bottom-bar tab should execute.
  *
- * The dead-tap bug was structural: the Today screen's Workout shortcut pushed the picker with a
- * plain `navigate()`, so the back stack held `[dashboard, catalog]` while the bottom bar reported
- * `catalog`. Tapping Today then ran a `navigate(dashboard)` that Navigation treated as a no-op,
- * and the only way out was the system back gesture.
- *
- * Keeping the decision here — pure, with no NavController — means the "re-tap pops to root" rule
- * is unit-tested rather than discovered on a phone.
+ * This is the whole navigation decision, kept pure so it can be unit-tested without a
+ * `NavController`. The host simply executes the returned plan.
  */
-enum class TabAction {
-    /** A different tab (or a full-screen route) is showing: navigate to the tab. */
-    SELECT,
+sealed interface TabPlan {
 
-    /** This tab is already showing, possibly with something pushed on top: pop back to its root. */
-    POP_TO_ROOT,
+    /** The tab's root is already the top of the stack: nothing to do. */
+    data object Stay : TabPlan
+
+    /**
+     * Pop the back stack down to [route] without navigating.
+     *
+     * Used for Today (the graph's start destination) and for a tab that owns the current screen
+     * through a nested route such as Sync → Settings.
+     */
+    data class PopToRoot(val route: String) : TabPlan
+
+    /** Replace the current tab with [route]: pop everything above the start destination, navigate. */
+    data class Switch(val route: String) : TabPlan
 }
 
+/**
+ * Which bottom-bar tab owns a route, and what tapping a tab should do.
+ *
+ * The dead-tap bug had two layers, and both had to be understood before either was fixed:
+ *
+ * 1. A cross-tab shortcut (Today's "Insights" / "All workouts", Settings' "Insights and records")
+ *    pushed its target with a plain `navigate()`. The back stack became `[dashboard, insights]`,
+ *    the bar highlighted Insights, and Today was no longer the top of anything.
+ *
+ * 2. Tapping Today then ran `navigate(dashboard) { popUpTo(start) { saveState = true }
+ *    restoreState = true }`. Navigation's `popUpTo(..., saveState = true)` stores the popped
+ *    entries under *the id of the destination you popped up to* — the start destination — and
+ *    `restoreState = true` then looks up exactly that id and replays it
+ *    (`NavControllerImpl.executePopOperations` → `backStackMap[foundDestination.id]` →
+ *    `restoreStateInternal`). So tapping Today "restored" Insights. The tap looked dead because
+ *    the app faithfully returned to the screen it had just been told to save.
+ *
+ * The rule that actually holds is therefore: **returning to the start destination is always a
+ * pop, never a navigate**. Today sits at the bottom of every stack, so popping to it can never
+ * fail, and it cannot replay another tab's saved state. Tapping a different tab replaces the
+ * stack instead of growing it.
+ */
 object TabNavigation {
 
     const val DASHBOARD = "dashboard"
@@ -31,6 +57,9 @@ object TabNavigation {
     const val WELLNESS = "wellness"
     const val SYNC = "sync"
     const val SENSORS = "sensors"
+
+    /** The graph's start destination, and the tab that must always be one tap away. */
+    const val START = DASHBOARD
 
     /** The five tabs, in bottom-bar order. */
     val tabs: List<String> = listOf(DASHBOARD, CATALOG, HISTORY, INSIGHTS, SETTINGS)
@@ -68,12 +97,22 @@ object TabNavigation {
     /**
      * What a tap on [targetTab] should do while [currentRoute] is showing.
      *
-     * Re-tapping the tab you are already in always pops to its root, which is what makes the bar
-     * feel alive instead of dead when a nested screen is open.
+     * Every in-screen cross-tab shortcut must come through here too, so there is exactly one
+     * answer to "what does tapping a tab do" in the whole app.
      */
-    fun actionFor(currentRoute: String?, targetTab: String): TabAction {
-        if (targetTab !in tabs) return TabAction.SELECT
-        val owner = owningTab(currentRoute) ?: return TabAction.SELECT
-        return if (owner == targetTab) TabAction.POP_TO_ROOT else TabAction.SELECT
+    fun planFor(currentRoute: String?, targetTab: String): TabPlan {
+        // A route that is not a tab is still navigated to; the caller just never gets a plan that
+        // pops something unrelated. (No call site does this today, but it keeps the function total.)
+        if (targetTab !in tabs) return TabPlan.Switch(targetTab)
+        // The current route is unknown (first composition, a deep link before the graph resolves):
+        // switching is the safe move — popping an unknown screen would be a guess.
+        if (currentRoute == null) return TabPlan.Switch(targetTab)
+        if (currentRoute == targetTab) return TabPlan.Stay
+        // The start destination is the bottom of every stack. Always pop to it: a navigate would
+        // re-enter whatever the last tab left saved under this id.
+        if (targetTab == START) return TabPlan.PopToRoot(START)
+        // Already inside this tab, on one of its nested screens (Sync, Sensors): pop to its root.
+        if (owningTab(currentRoute) == targetTab) return TabPlan.PopToRoot(targetTab)
+        return TabPlan.Switch(targetTab)
     }
 }

@@ -8,6 +8,8 @@ import com.opentrack.health.data.export.BackupManager
 import com.opentrack.health.data.export.RestoreSummary
 import com.opentrack.health.data.prefs.SyncMeta
 import com.opentrack.health.data.prefs.UserPreferencesRepository
+import com.opentrack.health.domain.model.AppSettings
+import com.opentrack.health.domain.model.AutoPauseDelay
 import com.opentrack.health.domain.model.BiologicalSex
 import com.opentrack.health.domain.model.SensorOverride
 import com.opentrack.health.domain.model.StrideSettings
@@ -135,6 +137,14 @@ class SettingsViewModel @Inject constructor(
 
     fun setAutoPause(enabled: Boolean) {
         viewModelScope.launch { prefs.update { it.copy(sensors = it.sensors.copy(autoPauseEnabled = enabled)) } }
+    }
+
+    /** Clamped, so an out-of-range value can never reach the store from the UI. */
+    fun setAutoPauseDelay(seconds: Int) {
+        val clamped = AutoPauseDelay.clamp(seconds)
+        viewModelScope.launch {
+            prefs.update { it.copy(sensors = it.sensors.copy(autoPauseDelaySeconds = clamped)) }
+        }
     }
 
     fun setAutoEndMinutes(minutes: Int) {
