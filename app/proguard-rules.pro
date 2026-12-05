@@ -100,6 +100,12 @@
 # ---------------------------------------------------------------- osmdroid
 # osmdroid instantiates tile providers and overlay classes from configuration strings, and its
 # native tile cache is reached through JNI.
+#
+# The blanket keep is what protects the offline tile path specifically: SqlTileWriter opens its
+# SQLite database reflectively and TileSourceFactory resolves tile sources by name, so R8 stripping
+# any of those classes would leave the map blank at runtime while the release build stayed green.
+# The whole package is kept rather than the handful of classes used today, because a new tile
+# source or overlay is a runtime lookup that R8 cannot see.
 -keep class org.osmdroid.** { *; }
 -keep class org.metalev.multitouch.** { *; }
 -keepclassmembers class org.osmdroid.** { *; }

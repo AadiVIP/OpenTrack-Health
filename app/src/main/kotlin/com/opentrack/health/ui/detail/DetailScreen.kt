@@ -84,8 +84,6 @@ import com.opentrack.health.ui.components.RouteMap
 import com.opentrack.health.ui.components.SectionHeader
 import com.opentrack.health.ui.components.TrendLineChart
 import com.opentrack.health.ui.components.paceColorFor
-import org.osmdroid.tileprovider.cachemanager.CacheManager
-import org.osmdroid.util.BoundingBox
 import org.osmdroid.views.MapView
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -108,7 +106,9 @@ fun DetailScreen(
     var showNotes by remember { mutableStateOf(false) }
     var showReassign by remember { mutableStateOf(false) }
     var mapView by remember { mutableStateOf<MapView?>(null) }
-    var caching by remember { mutableStateOf(false) }
+    // Progress lives in the ViewModel, not in a local flag: the run is cancellable and must
+    // survive a recomposition, and it is what replaced the Holo ProgressDialog that crashed here.
+    val cacheState by viewModel.cacheState.collectAsStateWithLifecycle()
 
     val gpxLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/gpx+xml"),
@@ -302,52 +302,16 @@ fun DetailScreen(
                                     .padding(10.dp),
                             )
                             MapScrimButton(
-                                text = if (caching) "Caching…" else "Cache offline",
-                                enabled = !caching && mapView != null,
+                                text = cacheState.label,
+                                // Tappable while running so the same pill cancels the job; the
+                                // tiles already written stay cached.
+                                enabled = cacheState.running || mapView != null,
                                 onClick = {
-                                    val map = mapView ?: return@MapScrimButton
-                                    val bounds = analysis.mapPlan.bounds ?: return@MapScrimButton
-                                    if (!bounds.hasSpan) return@MapScrimButton
-                                    caching = true
-                                    runCatching {
-                                        val box = BoundingBox(
-                                            bounds.maxLatitude,
-                                            bounds.maxLongitude,
-                                            bounds.minLatitude,
-                                            bounds.minLongitude,
-                                        ).increaseByScale(1.4f)
-                                        // Without the callback the button stayed disabled on
-                                        // "Caching…" forever, because nothing ever cleared it.
-                                        CacheManager(map).downloadAreaAsync(
-                                            context,
-                                            box,
-                                            12,
-                                            16,
-                                            object : CacheManager.CacheManagerCallback {
-                                                // osmdroid calls these on a worker thread; Compose
-                                                // state must be written on the main thread.
-                                                override fun onTaskComplete() {
-                                                    map.post { caching = false }
-                                                }
-
-                                                override fun onTaskFailed(errors: Int) {
-                                                    map.post { caching = false }
-                                                }
-
-                                                override fun updateProgress(
-                                                    progress: Int,
-                                                    currentZoomLevel: Int,
-                                                    zoomMin: Int,
-                                                    zoomMax: Int,
-                                                ) = Unit
-
-                                                override fun downloadStarted() = Unit
-
-                                                override fun setPossibleTilesInArea(total: Int) = Unit
-                                            },
-                                        )
-                                    }.onFailure {
-                                        caching = false
+                                    if (cacheState.running) {
+                                        viewModel.cancelCaching()
+                                    } else {
+                                        val bounds = analysis.mapPlan.bounds ?: return@MapScrimButton
+                                        viewModel.cacheOffline(bounds)
                                     }
                                 },
                                 modifier = Modifier

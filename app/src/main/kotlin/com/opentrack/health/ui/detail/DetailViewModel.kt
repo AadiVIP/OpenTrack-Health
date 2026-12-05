@@ -1,6 +1,7 @@
 package com.opentrack.health.ui.detail
 
 import android.net.Uri
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -20,7 +21,13 @@ import com.opentrack.health.domain.model.CatalogWorkout
 import com.opentrack.health.domain.model.RoutePointSummary
 import com.opentrack.health.domain.model.UnitSystem
 import com.opentrack.health.domain.model.WorkoutDetail
+import com.opentrack.health.data.maps.OsmTileFetcher
+import com.opentrack.health.data.maps.OsmTileStore
+import com.opentrack.health.domain.engine.OfflineTileCacher
+import com.opentrack.health.domain.engine.RouteBounds
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +40,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -52,6 +60,30 @@ data class DetailAnalysis(
     val ready: Boolean = false,
 )
 
+/**
+ * Progress of an offline tile cache run, rendered on the map card's pill button.
+ *
+ * `total` is 0 until the tile list has been computed, which is why the label waits for it before
+ * showing a fraction — "Caching 0/0…" would look like a hang.
+ */
+data class OfflineCacheState(
+    val running: Boolean = false,
+    val done: Int = 0,
+    val total: Int = 0,
+    val finished: Boolean = false,
+    val cancelled: Boolean = false,
+    val failed: Boolean = false,
+) {
+    val label: String
+        get() = when {
+            running && total > 0 -> "Caching $done/$total…"
+            running -> "Caching…"
+            failed -> "Retry cache"
+            finished || cancelled -> "Cached"
+            else -> "Cache offline"
+        }
+}
+
 /** What the trim sliders would produce, computed without touching the database. */
 data class TrimPreview(
     val startMs: Long,
@@ -67,6 +99,7 @@ data class TrimPreview(
 @HiltViewModel
 class DetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
+    @ApplicationContext private val context: Context,
     private val workoutRepository: WorkoutRepository,
     private val catalogRepository: CatalogRepository,
     private val backupManager: BackupManager,
@@ -209,6 +242,81 @@ class DetailViewModel @Inject constructor(
             totalPoints = route.size,
             ready = true,
         )
+    }
+
+    /**
+     * Offline-cache progress for the map card's pill button.
+     *
+     * This is what replaced osmdroid's `CacheManager.downloadAreaAsync`, whose Holo
+     * `ProgressDialog` crashed the screen the instant it opened. All of it is plain Compose
+     * state now, so the button reads "Caching 14/62…" without any dialog at all.
+     */
+    private val _cacheState = MutableStateFlow(OfflineCacheState())
+    val cacheState: StateFlow<OfflineCacheState> = _cacheState
+
+    private var cacheJob: Job? = null
+
+    /**
+     * Downloads and stores the tiles covering [bounds], reporting progress on [cacheState].
+     *
+     * Runs on [Dispatchers.IO] inside [viewModelScope], so leaving the screen cancels it. The
+     * whole body is defensive: a missing network, a throttled tile server, a full disk or a
+     * locked tile database all end up as a snackbar message, never as a crash.
+     */
+    fun cacheOffline(bounds: RouteBounds) {
+        if (_cacheState.value.running) return
+        cacheJob?.cancel()
+        cacheJob = viewModelScope.launch {
+            _cacheState.value = OfflineCacheState(running = true, done = 0, total = 0)
+            val store = OsmTileStore()
+            try {
+                val cacher = OfflineTileCacher(store = store, fetcher = OsmTileFetcher())
+                val result = withContext(Dispatchers.IO) {
+                    cacher.cache(bounds) { done, total ->
+                        _cacheState.value = OfflineCacheState(running = true, done = done, total = total)
+                    }
+                }
+                _cacheState.value = OfflineCacheState(
+                    running = false,
+                    done = result.total,
+                    total = result.total,
+                    finished = true,
+                )
+                _message.value = when {
+                    result.total == 0 -> "Nothing to cache for this route"
+                    result.cancelled -> "Caching stopped — ${result.added} tiles saved"
+                    result.added == 0 && result.failed == 0 ->
+                        "All ${result.total} tiles were already cached"
+                    result.failed > 0 && result.added == 0 ->
+                        "Could not cache tiles — check your connection"
+                    result.failed > 0 ->
+                        "Cached ${result.added} tiles, ${result.failed} failed"
+                    result.alreadyCached > 0 ->
+                        "Cached ${result.added} new tiles (${result.alreadyCached} already saved)"
+                    else -> "Cached ${result.added} tiles for offline use"
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                _cacheState.value = _cacheState.value.copy(running = false, cancelled = true)
+                throw cancelled
+            } catch (e: Exception) {
+                // Last line of defence: anything the per-tile guards missed still cannot crash.
+                _cacheState.value = OfflineCacheState(running = false, failed = true)
+                _message.value = "Offline caching failed: ${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                runCatching { store.close() }
+            }
+        }
+    }
+
+    /** Stops an in-flight cache run; the tiles already written stay cached. */
+    fun cancelCaching() {
+        cacheJob?.cancel()
+        cacheJob = null
+    }
+
+    override fun onCleared() {
+        cacheJob?.cancel()
+        super.onCleared()
     }
 
     private val _message = MutableStateFlow<String?>(null)

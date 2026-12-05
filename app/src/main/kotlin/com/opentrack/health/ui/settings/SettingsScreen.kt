@@ -129,6 +129,10 @@ fun SettingsScreen(
         // Health Connect can be installed or updated while we are in the background — that is
         // the whole Android 13 flow — so availability is re-read every time we come back.
         viewModel.refreshHealth()
+        // Caching offline tiles from a workout's map happens on another screen, so the tile
+        // count and storage size are stale by the time the user gets back here. Re-reading on
+        // resume is what makes "Offline maps" show the space the cache run just used.
+        viewModel.refreshCacheStats()
         onPauseOrDispose { }
     }
 
