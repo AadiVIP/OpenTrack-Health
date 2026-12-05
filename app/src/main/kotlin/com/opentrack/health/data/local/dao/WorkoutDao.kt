@@ -36,9 +36,27 @@ interface WorkoutDao {
     @Query("SELECT * FROM workout_sessions WHERE healthConnectVersion >= 0 ORDER BY updatedAt ASC")
     suspend fun getUnsynced(): List<WorkoutSessionEntity>
 
-    /** Marks every session for a rewrite on the next sync, for "re-sync all workouts". */
-    @Query("UPDATE workout_sessions SET healthConnectVersion = healthConnectVersion + 1, updatedAt = :nowMs")
+    /**
+     * Marks every session for a rewrite on the next sync, for "re-sync all workouts".
+     *
+     * The `max(..., 2)` is not decoration: a session that has never been pushed stores revision
+     * 0, and its first push publishes revision 1. A plain `+ 1` would leave it at 1, which is the
+     * revision Health Connect already holds — so the "re-sync" would silently do nothing. Jumping
+     * to at least 2 guarantees the published version actually changes.
+     */
+    @Query("UPDATE workout_sessions SET healthConnectVersion = max(healthConnectVersion + 1, 2), updatedAt = :nowMs")
     suspend fun bumpAllHealthConnectVersions(nowMs: Long): Int
+
+    /**
+     * Bumps one workout's sync revision so the next push is a real write rather than a no-op.
+     *
+     * This is the single mechanism behind "editing notes updates Health Connect in place": the
+     * deterministic `clientRecordId` keeps the record identity stable, and a higher
+     * `clientRecordVersion` is what Health Connect requires before it accepts new content for
+     * that identity. Same `max(..., 2)` reasoning as above — see [bumpAllHealthConnectVersions].
+     */
+    @Query("UPDATE workout_sessions SET healthConnectVersion = max(healthConnectVersion + 1, 2), updatedAt = :nowMs WHERE id = :id")
+    suspend fun bumpHealthConnectVersion(id: String, nowMs: Long): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSession(session: WorkoutSessionEntity)

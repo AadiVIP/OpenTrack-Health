@@ -31,6 +31,7 @@ object HealthRecordIds {
     fun workoutActiveCalories(sessionId: String): String = compose("workout_active_calories_${sanitize(sessionId)}")
     fun workoutTotalCalories(sessionId: String): String = compose("workout_total_calories_${sanitize(sessionId)}")
     fun workoutElevation(sessionId: String): String = compose("workout_elevation_${sanitize(sessionId)}")
+    fun workoutFloors(sessionId: String): String = compose("workout_floors_${sanitize(sessionId)}")
     fun workoutSpeed(sessionId: String): String = compose("workout_speed_${sanitize(sessionId)}")
     fun workoutSteps(sessionId: String): String = compose("workout_steps_${sanitize(sessionId)}")
     fun workoutCadence(sessionId: String): String = compose("workout_cadence_${sanitize(sessionId)}")

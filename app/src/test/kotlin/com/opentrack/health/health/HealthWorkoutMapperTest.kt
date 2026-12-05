@@ -1,6 +1,8 @@
 package com.opentrack.health.health
 
 import com.google.common.truth.Truth.assertThat
+import com.opentrack.health.domain.engine.ElevationFilter
+import com.opentrack.health.domain.engine.ElevationSource
 import com.opentrack.health.domain.engine.WorkoutSplit
 import org.junit.Test
 
@@ -568,5 +570,169 @@ class HealthWorkoutMapperTest {
         assertThat(payload.route.size).isAtMost(HealthWorkoutMapper.MAX_ROUTE_POINTS)
         assertThat(payload.speedSamples.size).isAtMost(HealthWorkoutMapper.MAX_SERIES_SAMPLES)
         assertThat(payload.cadenceSamples.size).isAtMost(HealthWorkoutMapper.MAX_SERIES_SAMPLES)
+    }
+
+    // ------------------------------------------------------------- floors
+
+    @Test
+    fun floorsArePublishedOnlyForABarometricSession() {
+        // A GPS session with plenty of climb: the altitude series is not trustworthy enough to
+        // publish as a stair count, because multipath on flat ground invents floors.
+        val gps = HealthSessionInfo(
+            startTimeMs = sessionStart,
+            endTimeMs = sessionEnd,
+            activeDurationMs = sessionEnd - sessionStart,
+            distanceM = 3_000.0,
+            steps = 3_800L,
+            countsSteps = true,
+            usesGps = true,
+            paused = false,
+            elevationGainM = 60.0,
+            elevationSource = ElevationSource.GPS,
+            floorsClimbed = 20.0,
+        )
+        assertThat(HealthWorkoutMapper.floorsClimbed(gps)).isEqualTo(0.0)
+
+        val barometer = gps.copy(
+            elevationSource = ElevationSource.BAROMETER,
+            floorsClimbed = 20.0,
+        )
+        assertThat(HealthWorkoutMapper.floorsClimbed(barometer)).isWithin(0.001).of(20.0)
+    }
+
+    @Test
+    fun subFloorBarometricGainPublishesNoFloorRecord() {
+        val session = HealthSessionInfo(
+            startTimeMs = sessionStart,
+            endTimeMs = sessionEnd,
+            activeDurationMs = sessionEnd - sessionStart,
+            distanceM = 200.0,
+            steps = 250L,
+            countsSteps = true,
+            usesGps = true,
+            paused = false,
+            elevationGainM = 2.4,
+            elevationSource = ElevationSource.BAROMETER,
+            floorsClimbed = 0.8,
+        )
+
+        // 2.4 m is 0.8 of a floor: rounding noise, not half a flight of stairs.
+        assertThat(HealthWorkoutMapper.floorsClimbed(session)).isEqualTo(0.0)
+    }
+
+    @Test
+    fun floorsFollowBarometricGainDividedByThree() {
+        val gain = 9.0
+        val session = HealthSessionInfo(
+            startTimeMs = sessionStart,
+            endTimeMs = sessionEnd,
+            activeDurationMs = sessionEnd - sessionStart,
+            distanceM = 0.0,
+            steps = 0L,
+            countsSteps = false,
+            usesGps = false,
+            paused = false,
+            elevationGainM = gain,
+            elevationSource = ElevationSource.BAROMETER,
+            floorsClimbed = ElevationFilter.floorsFromGain(gain),
+        )
+
+        assertThat(HealthWorkoutMapper.floorsClimbed(session)).isWithin(0.001).of(3.0)
+    }
+
+    @Test
+    fun defaultSessionIsGpsSourcedWithNoFloors() {
+        // The defaults matter: every caller that predates floor tracking constructs this type
+        // without the new fields, and must keep publishing exactly what it did before.
+        val legacy = HealthSessionInfo(
+            startTimeMs = sessionStart,
+            endTimeMs = sessionEnd,
+            activeDurationMs = sessionEnd - sessionStart,
+            distanceM = 1_000.0,
+            steps = 1_200L,
+            countsSteps = true,
+            usesGps = true,
+            paused = false,
+            elevationGainM = 12.0,
+        )
+
+        assertThat(legacy.elevationSource).isEqualTo(ElevationSource.GPS)
+        assertThat(legacy.floorsClimbed).isEqualTo(0.0)
+        assertThat(HealthWorkoutMapper.floorsClimbed(legacy)).isEqualTo(0.0)
+    }
+
+    // --------------------------------------------------- cleaned elevation
+
+    @Test
+    fun cleanedElevationRejectsAFlatGpsWalk() {
+        // The reported bug: 1.73 km of flat ground with a ±12 m slow wave. A barometric session
+        // would never look like this, so it is the GPS profile that has to zero it out.
+        var distance = 0.0
+        val points = (0 until 620).map { i ->
+            distance += 1.4
+            HealthTrackPoint(
+                timestampMs = sessionStart + i * 1_000L,
+                latitude = 51.5,
+                longitude = -0.12,
+                altitudeM = 50.0 + 12.0 * kotlin.math.sin(2 * kotlin.math.PI * distance / 340.0),
+                accuracyM = 6.0,
+                speedMps = 1.4,
+                cumulativeDistanceM = distance,
+                cumulativeSteps = i * 2L,
+                activeElapsedMs = i * 1_000L,
+            )
+        }
+        val session = HealthSessionInfo(
+            startTimeMs = sessionStart,
+            endTimeMs = sessionStart + points.size * 1_000L,
+            activeDurationMs = points.size * 1_000L,
+            distanceM = distance,
+            steps = points.size * 2L,
+            countsSteps = true,
+            usesGps = true,
+            paused = false,
+            elevationGainM = 75.0,
+        )
+
+        assertThat(HealthWorkoutMapper.cleanedElevationGain(points, session)).isLessThan(1.0)
+    }
+
+    @Test
+    fun cleanedElevationKeepsARealClimbWithCumulativeDistance() {
+        var distance = 0.0
+        val points = (0 until 1_000).map { i ->
+            distance += 1.4
+            val altitude = when {
+                distance <= 200.0 -> 50.0
+                distance < 780.0 -> 50.0 + 35.0 * (distance - 200.0) / 580.0
+                else -> 85.0
+            }
+            HealthTrackPoint(
+                timestampMs = sessionStart + i * 1_000L,
+                latitude = 51.5,
+                longitude = -0.12,
+                altitudeM = altitude,
+                accuracyM = 6.0,
+                speedMps = 1.4,
+                cumulativeDistanceM = distance,
+                cumulativeSteps = i * 2L,
+                activeElapsedMs = i * 1_000L,
+            )
+        }
+        val session = HealthSessionInfo(
+            startTimeMs = sessionStart,
+            endTimeMs = sessionStart + points.size * 1_000L,
+            activeDurationMs = points.size * 1_000L,
+            distanceM = distance,
+            steps = points.size * 2L,
+            countsSteps = true,
+            usesGps = true,
+            paused = false,
+            elevationGainM = 35.0,
+        )
+
+        val cleaned = HealthWorkoutMapper.cleanedElevationGain(points, session)
+        assertThat(cleaned).isAtLeast(30.0)
+        assertThat(cleaned).isAtMost(36.0)
     }
 }

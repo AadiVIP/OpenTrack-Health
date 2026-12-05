@@ -57,6 +57,14 @@ class SyncViewModel @Inject constructor(
     /** The separately-prompted route grant, for the "add routes to existing workouts" card. */
     val routePermission: String get() = repository.routePermission
 
+    /**
+     * The separately-prompted floor grant.
+     *
+     * Optional for the same reason routes are: a user who connected before floor tracking existed
+     * keeps a working sync, and only sees a card offering the extra record.
+     */
+    val floorsPermission: String get() = repository.floorsPermission
+
     val importingWeights = MutableStateFlow(false)
 
     fun setWeightImport(enabled: Boolean) {

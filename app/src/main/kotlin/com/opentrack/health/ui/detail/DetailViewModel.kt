@@ -11,6 +11,7 @@ import com.opentrack.health.data.local.entity.WorkoutTrackPointEntity
 import com.opentrack.health.data.prefs.UserPreferencesRepository
 import com.opentrack.health.data.repository.CatalogRepository
 import com.opentrack.health.data.repository.WorkoutRepository
+import com.opentrack.health.domain.engine.ElevationSource
 import com.opentrack.health.domain.engine.MapRenderPlan
 import com.opentrack.health.domain.engine.RouteGeometry
 import com.opentrack.health.domain.engine.RoutePointData
@@ -57,6 +58,8 @@ data class DetailAnalysis(
     /** Pace window per colour band, for the map legend. */
     val paceLegend: List<RouteGeometry.PaceLegendEntry> = emptyList(),
     val totalPoints: Int = 0,
+    /** Sensor behind the elevation numbers, so the UI can label a barometric profile as such. */
+    val elevationSource: ElevationSource = ElevationSource.GPS,
     val ready: Boolean = false,
 )
 
@@ -155,17 +158,19 @@ class DetailViewModel @Inject constructor(
      */
     private val routeData = MutableStateFlow<List<RoutePointData>>(emptyList())
     private val trimWindow = MutableStateFlow<Pair<Long, Long>?>(null)
+    private val trimSource = MutableStateFlow(ElevationSource.GPS)
 
     /**
      * Preview statistics for the current trim sliders.
      *
      * Recalculated off the main thread whenever the window moves; the slider itself only writes a
-     * pair of longs, so dragging stays smooth even on a 3 000-point track.
+     * pair of longs, so dragging stays smooth even on a 3 000-point track. The elevation source
+     * comes from the session, so the preview cannot promise a climb the real trim would not make.
      */
-    val trimPreview: StateFlow<TrimPreview?> = combine(trimWindow, routeData) { window, route ->
+    val trimPreview: StateFlow<TrimPreview?> = combine(trimWindow, routeData, trimSource) { window, route, source ->
         val (start, end) = window ?: return@combine null
         if (route.size < 2) return@combine null
-        val summary = WorkoutAnalyzer.trim(route, start, end)
+        val summary = WorkoutAnalyzer.trim(route, start, end, elevationSource = source)
         TrimPreview(
             startMs = start,
             endMs = end,
@@ -197,6 +202,7 @@ class DetailViewModel @Inject constructor(
     ): DetailAnalysis {
         // Both representations are built in one pass. Mapping the track twice was measurable on
         // a 3 000-point walk, and the map/geometry summary needs only a subset of the fields.
+        val source = ElevationSource.fromStorage(session.elevationSource)
         val mapped = ArrayList<RoutePointData>(route.size)
         val summaries = ArrayList<RoutePointSummary>(route.size)
         route.forEach {
@@ -208,6 +214,7 @@ class DetailViewModel @Inject constructor(
                     longitude = it.longitude,
                     altitudeM = altitude,
                     accuracyM = it.accuracyM,
+                    verticalAccuracyM = it.verticalAccuracyM,
                     speedMps = it.speedMps,
                     segmentDistanceM = it.segmentDistanceM,
                     cumulativeDistanceM = it.cumulativeDistanceM,
@@ -224,22 +231,26 @@ class DetailViewModel @Inject constructor(
                     speedMps = it.speedMps,
                     cumulativeDistanceM = it.cumulativeDistanceM,
                     accuracyM = it.accuracyM,
+                    verticalAccuracyM = it.verticalAccuracyM,
                 ),
             )
         }
         this.routeData.value = mapped
+        this.trimSource.value = source
         val summary = WorkoutAnalyzer.trim(
             points = mapped,
             trimStartMs = session.startTimeMs,
             trimEndMs = session.endTimeMs,
             splitMeters = splitMeters,
+            elevationSource = source,
         )
         return DetailAnalysis(
             splits = summary?.splits.orEmpty(),
             mapPlan = RouteGeometry.planFor(summaries),
-            elevationProfile = RouteGeometry.elevationProfile(summaries),
+            elevationProfile = RouteGeometry.elevationProfile(summaries, source = source),
             paceLegend = RouteGeometry.paceBands(summaries),
             totalPoints = route.size,
+            elevationSource = source,
             ready = true,
         )
     }

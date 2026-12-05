@@ -729,13 +729,14 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
             timestampMs = if (location.time > 0) location.time else now,
             latitude = location.latitude,
             longitude = location.longitude,
-            altitudeM = if (location.hasAltitude()) location.altitude else null,
+            altitudeM = bestEffortAltitudeMeters(location),
             speedMps = if (location.hasSpeed()) location.speed.toDouble() else null,
             accuracyM = accuracy,
             bearingDegrees = if (location.hasBearing()) location.bearing else 0f,
             satellitesUsed = lastSatellitesUsed,
             satellitesVisible = lastSatellitesVisible,
             stepsInLastFiveSeconds = stepsInLastFiveSeconds(now),
+            verticalAccuracyM = verticalAccuracyMeters(location),
         )
         lastAcceptedSpeedMps = sample.speedMps?.coerceAtLeast(0.0) ?: lastAcceptedSpeedMps
         // Two gates, in order:
@@ -782,14 +783,22 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
             lastLongitude = point.longitude
             lastAcceptedSpeedMps = point.speedMps
             lastAcceptedAltitudeM = point.smoothedAltitudeM ?: point.altitudeM
-            if (!pressureAvailable) {
-                // GPS altitude only, and only with its own accuracy: the filter drops the cold-start
-                // cliff and the jitter that produced 241 m on a flat walk.
+            if (!elevationTracker.barometerActive) {
+                // Raw altitude, and only with its own accuracy and the distance walked so far: the
+                // filter drops the cold-start cliff, the slow multipath wave and the jitter that
+                // produced 241 m and then 75 m on flat walks. Feeding it `smoothedAltitudeM` here
+                // would smooth an already-smoothed series and lose a real climb to the lag.
+                //
+                // Gated on a barometer sample having actually arrived, not merely on the sensor
+                // being present: a registered listener that never fires would otherwise leave the
+                // session with no elevation at all, when GPS could still have provided one.
                 elevationTracker.add(
-                    altitudeM = point.smoothedAltitudeM ?: point.altitudeM,
+                    altitudeM = point.altitudeM,
                     fromBarometer = false,
                     timestampMs = point.timestampMs,
                     horizontalAccuracyM = sample.accuracyM.toDouble(),
+                    verticalAccuracyM = sample.verticalAccuracyM,
+                    distanceM = currentDistanceM + pendingGpsDistanceM,
                 )
             }
             val trackEntity = WorkoutTrackPointEntity(
@@ -800,6 +809,7 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
                 altitudeM = point.altitudeM,
                 smoothedAltitudeM = point.smoothedAltitudeM,
                 accuracyM = sample.accuracyM.toDouble(),
+                verticalAccuracyM = sample.verticalAccuracyM ?: 0.0,
                 speedMps = point.speedMps,
                 bearingDegrees = point.bearingDegrees,
                 satellitesUsed = sample.satellitesUsed,
@@ -813,6 +823,39 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
             synchronized(gpsLock) { pendingPoints += trackEntity }
         }
         publishState()
+    }
+
+    /**
+     * Altitude in metres, preferring mean sea level over the WGS84 ellipsoid.
+     *
+     * On API 34+ `Location.getMslAltitudeMeters()` exists and is already corrected for the
+     * ellipsoid-to-geoid offset; `getAltitude()` returns an ellipsoidal height, which in most of
+     * the world sits tens of metres off sea level. Charts drawn from the ellipsoidal value show a
+     * constant negative offset that looks like a data fault even though the *relative* profile is
+     * fine. The offset cancels in a difference, but only if every point uses the same datum —
+     * and mixing the two across a session does not.
+     */
+    private fun bestEffortAltitudeMeters(location: Location): Double? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val msl = runCatching {
+                if (location.hasMslAltitude()) location.mslAltitudeMeters else null
+            }.getOrNull()
+            if (msl != null && msl.isFinite()) return msl
+        }
+        return if (location.hasAltitude()) location.altitude else null
+    }
+
+    /**
+     * Reported vertical accuracy, or null when the platform does not supply one.
+     *
+     * Null is meaningful: it means "unknown", and the filter must not treat unknown as good or as
+     * bad. Only a *reported* value above the GPS threshold is grounds for rejection.
+     */
+    private fun verticalAccuracyMeters(location: Location): Double? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+        return runCatching {
+            if (location.hasVerticalAccuracy()) location.verticalAccuracyMeters.toDouble() else null
+        }.getOrNull()?.takeIf { it.isFinite() && it > 0.0 }
     }
 
     private fun stepsInLastFiveSeconds(nowWall: Long): Int? {
@@ -1202,6 +1245,8 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
         val finalCalories = currentCalories
         val finalTotal = currentTotalCalories
         val finalElevation = elevationTracker.elevationGainM
+        val finalElevationSource = elevationTracker.elevationSource
+        val finalFloors = elevationTracker.floorsClimbed
         val avgSpeed = if (duration > 0) finalDistance / (duration / 1000.0) else 0.0
         val catalog = workout
 
@@ -1235,6 +1280,8 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
                 metValue = catalog?.metValue ?: 3.0,
                 countsSteps = catalog?.countsSteps ?: true,
                 usesGps = catalog?.usesGps ?: false,
+                elevationSource = finalElevationSource.name,
+                floorsClimbed = finalFloors,
                 createdAt = startTimeMs,
                 updatedAt = endTime,
                 healthConnectVersion = 0,

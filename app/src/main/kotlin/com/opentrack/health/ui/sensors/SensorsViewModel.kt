@@ -39,6 +39,14 @@ data class SensorSnapshot(
     val batteryOptimized: Boolean = true,
     val gpsProvider: Boolean = false,
     val networkProvider: Boolean = false,
+    /**
+     * True when a barometer exists.
+     *
+     * Floor counting depends on it absolutely: the only elevation source trusted for
+     * `FloorsClimbedRecord` is pressure, so without this sensor the diagnostics card has to say
+     * plainly that floors will never be published.
+     */
+    val barometerAvailable: Boolean = false,
     /** False means only approximate location is granted, which silently kills GPS_PROVIDER. */
     val coarseLocation: Boolean = false,
     /** FUSED_PROVIDER exists on API 31+; it is the warm-up path when GNSS stays silent. */
@@ -114,6 +122,7 @@ class SensorsViewModel @Inject constructor(
             activityRecognition = activity,
             notifications = notifications,
             batteryOptimized = !powerManager.isIgnoringBatteryOptimizations(context.packageName),
+            barometerAvailable = sensorManager.getDefaultSensor(Sensor.TYPE_PRESSURE) != null,
             gpsProvider = runCatching { locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false),
             networkProvider = runCatching { locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) }.getOrDefault(false),
             coarseLocation = granted(Manifest.permission.ACCESS_COARSE_LOCATION),

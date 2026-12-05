@@ -205,6 +205,43 @@ fun SyncScreen(
                 }
             }
 
+            if (permissions.needsFloorsPermission) {
+                item(key = "floors-permission") {
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        ),
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(
+                                "Count flights of stairs",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Granting floor access lets OpenTrack publish the floors you climbed during " +
+                                    "workouts that had a barometer. Every 3 m of ascent counts as one floor. " +
+                                    "It is only ever taken from the pressure sensor, never from GPS altitude.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Button(onClick = {
+                                try {
+                                    permissionLauncher.launch(setOf(viewModel.floorsPermission))
+                                } catch (e: ActivityNotFoundException) {
+                                    notify("Health Connect permissions screen is unavailable")
+                                } catch (e: SecurityException) {
+                                    notify("Health Connect refused the permission request")
+                                }
+                            }) { Text("Allow floors") }
+                        }
+                    }
+                }
+            }
+
             if (permissions.needsRoutePermission && settings.health.syncExerciseRoutes) {
                 item(key = "route-permission") {
                     Card(

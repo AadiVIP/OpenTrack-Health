@@ -153,6 +153,16 @@ fun SensorsScreen(
                     state.sensors.forEach { sensor ->
                         StatusLine(sensor.name, sensor.available, sensor.detail)
                     }
+                    // Floors are barometer-only, so this line answers the question the detail
+                    // screen raises: why some workouts show a floor count and some do not.
+                    InfoLine(
+                        "Floor tracking",
+                        if (state.barometerAvailable) {
+                            "Active — flights counted from pressure, 3 m per floor"
+                        } else {
+                            "Unavailable — no barometer, so no floor records are written"
+                        },
+                    )
                 }
             }
 

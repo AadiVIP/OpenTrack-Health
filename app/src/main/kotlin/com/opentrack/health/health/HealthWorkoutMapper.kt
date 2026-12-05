@@ -2,6 +2,7 @@ package com.opentrack.health.health
 
 import com.opentrack.health.domain.engine.ElevationFilter
 import com.opentrack.health.domain.engine.ElevationSample
+import com.opentrack.health.domain.engine.ElevationSource
 import com.opentrack.health.domain.engine.GeoMath
 import com.opentrack.health.domain.engine.WorkoutSplit
 import kotlin.math.roundToLong
@@ -13,6 +14,7 @@ data class HealthRoutePoint(
     val longitude: Double,
     val altitudeM: Double?,
     val horizontalAccuracyM: Double?,
+    val verticalAccuracyM: Double? = null,
 )
 
 /** One lap: a fixed-distance split with the wall-clock window it covered. */
@@ -77,6 +79,8 @@ data class HealthTrackPoint(
     val cumulativeDistanceM: Double,
     val cumulativeSteps: Long,
     val activeElapsedMs: Long,
+    /** Reported vertical accuracy, or 0 when the platform did not supply one. */
+    val verticalAccuracyM: Double = 0.0,
 )
 
 /** Minimal view of a finished session. */
@@ -90,7 +94,33 @@ data class HealthSessionInfo(
     val usesGps: Boolean,
     val paused: Boolean,
     val elevationGainM: Double,
-)
+    /** Sensor behind [elevationGainM]; floor counting is barometer-only. */
+    val elevationSource: ElevationSource = ElevationSource.GPS,
+    /** Barometric floor count, already divided by [ElevationFilter.METRES_PER_FLOOR]. */
+    val floorsClimbed: Double = 0.0,
+) {
+    companion object {
+        /** Shown when a session has no name at all. */
+        const val FALLBACK_TITLE = "Workout"
+
+        /**
+         * The title Health Connect receives.
+         *
+         * Always non-blank. A blank title is not merely ugly — Health Connect has no fallback to
+         * the exercise type, so the workout appears nameless in every connected app, which is what
+         * made the missing-title bug look like a sync failure instead of a formatting one.
+         */
+        fun publishedTitle(name: String?): String = name?.trim()?.takeIf { it.isNotEmpty() } ?: FALLBACK_TITLE
+
+        /**
+         * The notes Health Connect receives, or null when there is nothing to say.
+         *
+         * Null rather than "" on purpose: an empty string creates a visible blank note, while
+         * null leaves the field genuinely absent.
+         */
+        fun publishedNotes(notes: String?): String? = notes?.trim()?.takeIf { it.isNotEmpty() }
+    }
+}
 
 /**
  * Builds the Health Connect payload for one workout.
@@ -111,6 +141,9 @@ object HealthWorkoutMapper {
 
     /** Below this a "climb" is noise, and Health Connect would rather see nothing. */
     const val MIN_ELEVATION_GAIN_M = 0.5
+
+    /** A flight of stairs is at least one floor; below that the count is noise. */
+    const val MIN_FLOORS = 1.0
 
     /** A lap shorter than this is a rounding artefact at the end of a workout. */
     private const val MIN_LAP_M = 10.0
@@ -207,6 +240,8 @@ object HealthWorkoutMapper {
                 longitude = point.longitude,
                 altitudeM = point.altitudeM?.takeIf { it.isFinite() && it in -500.0..9000.0 },
                 horizontalAccuracyM = point.accuracyM
+                    .takeIf { it.isFinite() && it > 0.0 && it <= 100.0 },
+                verticalAccuracyM = point.verticalAccuracyM
                     .takeIf { it.isFinite() && it > 0.0 && it <= 100.0 },
             )
         }
@@ -313,16 +348,38 @@ object HealthWorkoutMapper {
         if (!hasAltitude) {
             return session.elevationGainM.takeIf { it >= MIN_ELEVATION_GAIN_M } ?: 0.0
         }
+        // A barometric session is re-filtered with the barometer profile: its narrow deadband is
+        // the one that reported the number in the first place, and re-running it through the wide
+        // GPS deadband would publish a smaller climb than the app itself shows.
         val gain = ElevationFilter.computeGain(
             points.map {
                 ElevationSample(
                     timestampMs = it.timestampMs,
                     altitudeM = it.altitudeM,
                     accuracyM = it.accuracyM,
+                    verticalAccuracyM = it.verticalAccuracyM.takeIf { v -> v > 0.0 },
+                    distanceM = it.cumulativeDistanceM,
                 )
             },
+            source = session.elevationSource,
         )
         return if (gain.isFinite() && gain >= MIN_ELEVATION_GAIN_M) gain else 0.0
+    }
+
+    /**
+     * Floors climbed for a workout, or zero when that would be a lie.
+     *
+     * Strictly barometer-only. A GPS-only session has an altitude series with enough multipath
+     * wander to invent flights of stairs on flat ground, and Health Connect aggregates floors
+     * into daily totals that users compare against their building — so publishing a guess here is
+     * worse than publishing nothing. Also requires a whole floor: a 2.4 m barometric gain is
+     * rounding noise, not half a flight.
+     */
+    fun floorsClimbed(session: HealthSessionInfo): Double {
+        if (session.elevationSource != ElevationSource.BAROMETER) return 0.0
+        val stored = session.floorsClimbed
+        if (!stored.isFinite() || stored < MIN_FLOORS) return 0.0
+        return stored
     }
 
     /** A gap longer than this between accepted points is a pause, not a slow sample. */

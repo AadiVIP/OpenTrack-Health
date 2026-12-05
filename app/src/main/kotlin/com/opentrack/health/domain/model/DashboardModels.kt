@@ -69,6 +69,8 @@ data class RoutePointSummary(
     val cumulativeDistanceM: Double,
     /** Horizontal GPS accuracy in metres, used to decide whether the altitude is trustworthy. */
     val accuracyM: Double = 0.0,
+    /** Reported vertical accuracy at capture, or 0 when the platform did not supply one. */
+    val verticalAccuracyM: Double = 0.0,
 )
 
 @Immutable

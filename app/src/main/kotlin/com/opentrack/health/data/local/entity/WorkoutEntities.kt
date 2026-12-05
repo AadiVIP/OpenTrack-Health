@@ -38,6 +38,23 @@ data class WorkoutSessionEntity(
     val metValue: Double = 3.0,
     val countsSteps: Boolean = true,
     val usesGps: Boolean = true,
+    /**
+     * Which sensor produced [elevationGainM]: `BAROMETER` or `GPS`.
+     *
+     * Persisted, not derived, because it is not recoverable from the stored track: a barometric
+     * session still carries GPS altitude columns, and the only place the decision is known is
+     * where the samples were fused. Floor counting depends on it — floors are never written from
+     * GPS-only altitude, which is what would otherwise publish stair counts that never happened.
+     */
+    val elevationSource: String = "GPS",
+    /**
+     * Floors climbed, valid only when [elevationSource] is `BAROMETER`.
+     *
+     * Stored rather than recomputed so a trimmed workout keeps the number the barometer actually
+     * produced, and so Health Connect does not have to re-derive it from a track that no longer
+     * holds the pressure samples.
+     */
+    val floorsClimbed: Double = 0.0,
     val trimmed: Boolean = false,
     val originalStartTimeMs: Long? = null,
     val originalEndTimeMs: Long? = null,
@@ -61,6 +78,14 @@ data class WorkoutTrackPointEntity(
     val altitudeM: Double? = null,
     val smoothedAltitudeM: Double? = null,
     val accuracyM: Double = 0.0,
+    /**
+     * Reported vertical accuracy at capture, or 0 when the platform did not supply one.
+     *
+     * Stored so re-analysing a finished workout applies the same trust gate the live recording
+     * did. Without it, the detail screen and the Health Connect push would silently accept an
+     * altitude the recording already knew was guesswork.
+     */
+    val verticalAccuracyM: Double = 0.0,
     val speedMps: Double = 0.0,
     val bearingDegrees: Float = 0f,
     val satellitesUsed: Int = 0,

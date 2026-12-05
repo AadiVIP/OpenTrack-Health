@@ -39,14 +39,25 @@ class HealthRecordIdsTest {
             HealthRecordIds.workoutActiveCalories(id),
             HealthRecordIds.workoutTotalCalories(id),
             HealthRecordIds.workoutElevation(id),
+            HealthRecordIds.workoutFloors(id),
             HealthRecordIds.workoutSpeed(id),
             HealthRecordIds.workoutSteps(id),
             HealthRecordIds.workoutCadence(id),
         )
-        // Eight companion records for one workout must not collide, or the second write would
+        // Nine companion records for one workout must not collide, or the second write would
         // overwrite the first.
-        assertThat(ids).hasSize(8)
+        assertThat(ids).hasSize(9)
         ids.forEach { assertThat(it.length).isAtMost(HealthRecordIds.MAX_CLIENT_RECORD_ID) }
+    }
+
+    @Test
+    fun floorsIdIsStableAndDistinctFromElevation() {
+        // The two records describe the same climb from different sensors. Sharing an id would make
+        // Health Connect treat the floor count as an edit of the elevation record.
+        assertThat(HealthRecordIds.workoutFloors("s1"))
+            .isEqualTo(HealthRecordIds.workoutFloors("s1"))
+        assertThat(HealthRecordIds.workoutFloors("s1"))
+            .isNotEqualTo(HealthRecordIds.workoutElevation("s1"))
     }
 
     @Test

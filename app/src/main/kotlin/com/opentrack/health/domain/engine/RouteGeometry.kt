@@ -324,18 +324,26 @@ object RouteGeometry {
      * Elevation series thinned to [bins] samples by averaging, for a chart that must not redraw
      * thousands of points. Returns an empty list when the track carries no altitude at all.
      */
-    fun elevationProfile(route: List<RoutePointSummary>, bins: Int = 120): List<Float> {
+    fun elevationProfile(
+        route: List<RoutePointSummary>,
+        bins: Int = 120,
+        source: ElevationSource = ElevationSource.GPS,
+    ): List<Float> {
         // Clean the series before it is drawn. Plotting raw GPS altitude is how the -105 m
         // cold-start cliff ended up as a canyon on the chart, and why a flat walk looked like a
-        // mountain profile even after the gain number had been corrected.
+        // mountain profile even after the gain number had been corrected. The same filter the gain
+        // uses also produces the line, so the chart cannot disagree with the number above it.
         val cleaned = ElevationFilter.smooth(
             route.map {
                 ElevationSample(
                     timestampMs = it.timestampMs,
                     altitudeM = it.altitudeM,
                     accuracyM = it.accuracyM,
+                    verticalAccuracyM = it.verticalAccuracyM.takeIf { v -> v > 0.0 },
+                    distanceM = it.cumulativeDistanceM,
                 )
             },
+            source = source,
         ).filterNotNull()
         val altitudes = cleaned.filter { it.isFinite() }
         if (altitudes.size < 2) return emptyList()

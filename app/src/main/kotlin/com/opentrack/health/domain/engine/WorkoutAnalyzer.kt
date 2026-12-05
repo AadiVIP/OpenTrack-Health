@@ -8,6 +8,7 @@ data class RoutePointData(
     val longitude: Double,
     val altitudeM: Double? = null,
     val accuracyM: Double = 0.0,
+    val verticalAccuracyM: Double = 0.0,
     val speedMps: Double = 0.0,
     val segmentDistanceM: Double = 0.0,
     val cumulativeDistanceM: Double = 0.0,
@@ -47,14 +48,19 @@ object WorkoutAnalyzer {
     /** Anything shorter than this is a mis-tap, not a trim. Mirrored by the repository guard. */
     const val MIN_TRIM_WINDOW_MS = 15_000L
 
-    /** Net climb must clear this before any of it is credited. Shared with [ElevationFilter]. */
-    const val ELEVATION_DEADBAND_M = 3.5
+    /**
+     * Net climb must clear this before any of it is credited, for a GPS-only series.
+     *
+     * @see ElevationFilter.GPS_DEADBAND_M
+     */
+    const val ELEVATION_DEADBAND_M = ElevationFilter.GPS_DEADBAND_M
 
     fun trim(
         points: List<RoutePointData>,
         trimStartMs: Long,
         trimEndMs: Long,
         splitMeters: Double = 1_000.0,
+        elevationSource: ElevationSource = ElevationSource.GPS,
     ): WorkoutSummaryData? {
         if (points.size < 2 || trimEndMs <= trimStartMs) return null
         val sorted = points.sortedBy { it.timestampMs }
@@ -65,19 +71,26 @@ object WorkoutAnalyzer {
         // Elevation is cleaned once for the whole selection, then the split loop only reads the
         // smoothed values. The old code compared raw altitudes with a 1 m threshold, which is
         // exactly how a flat walk accumulated 241 m: every 2 m jitter sample counted as a climb.
+        val deadband = if (elevationSource == ElevationSource.BAROMETER) {
+            ElevationFilter.BAROMETER_DEADBAND_M
+        } else {
+            ElevationFilter.GPS_DEADBAND_M
+        }
         val elevationSamples = selected.map {
             ElevationSample(
                 timestampMs = it.timestampMs,
                 altitudeM = it.altitudeM,
                 accuracyM = it.accuracyM,
+                verticalAccuracyM = it.verticalAccuracyM.takeIf { v -> v > 0.0 },
+                distanceM = it.cumulativeDistanceM,
             )
         }
-        val smoothedAltitudes = ElevationFilter.smooth(elevationSamples)
+        val smoothedAltitudes = ElevationFilter.smooth(elevationSamples, source = elevationSource)
         // The total is the streaming filter's own answer, so it matches what the live recording
         // showed and what Health Connect will publish. The per-split deltas below are then scaled
         // to sum to it exactly, which is what stops "the splits add up to 3 m more than the
         // header" being a bug report.
-        val totalElevation = ElevationFilter.computeGain(elevationSamples)
+        val totalElevation = ElevationFilter.computeGain(elevationSamples, source = elevationSource)
         var distance = 0.0
         var elevation = 0.0
         // The hysteresis reference is carried across splits so `sum(splits) == total` instead of
@@ -104,11 +117,11 @@ object WorkoutAnalyzer {
             val reference = elevationReference
             if (alt != null && reference != null) {
                 val delta = alt - reference
-                if (delta >= ELEVATION_DEADBAND_M) {
+                if (delta >= deadband) {
                     elevation += delta
                     splitElevation += delta
                     elevationReference = alt
-                } else if (delta <= -ELEVATION_DEADBAND_M) {
+                } else if (delta <= -deadband) {
                     elevationReference = alt
                 }
             } else if (alt != null) {

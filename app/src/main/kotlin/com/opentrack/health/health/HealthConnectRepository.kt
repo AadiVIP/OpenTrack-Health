@@ -12,6 +12,7 @@ import androidx.health.connect.client.records.ExerciseRoute
 import androidx.health.connect.client.records.ExerciseLap
 import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.FloorsClimbedRecord
 import androidx.health.connect.client.records.HeightRecord
 import androidx.health.connect.client.records.HydrationRecord
 import androidx.health.connect.client.records.SleepSessionRecord
@@ -42,6 +43,7 @@ import com.opentrack.health.data.prefs.UserPreferencesRepository
 import com.opentrack.health.data.repository.CatalogRepository
 import com.opentrack.health.data.local.entity.WeightLogEntity
 import com.opentrack.health.domain.engine.CalorieAndStrideCalculator
+import com.opentrack.health.domain.engine.ElevationSource
 import com.opentrack.health.domain.engine.ExternalWeightReading
 import com.opentrack.health.domain.engine.RoutePointData
 import com.opentrack.health.domain.engine.WorkoutAnalyzer
@@ -75,6 +77,12 @@ data class HealthPermissionState(
      * keeps working, the Sync screen offers to add routes, and onboarding is not re-opened.
      */
     val needsRoutePermission: Boolean = false,
+    /**
+     * True when the optional floor-tracking grant is missing while every core write permission is
+     * held. Same "you are already connected, here is one more thing" shape as the route prompt:
+     * sync keeps working, and the Sync screen offers to add floors.
+     */
+    val needsFloorsPermission: Boolean = false,
 )
 
 data class ExternalWeightPullResult(
@@ -152,6 +160,7 @@ class HealthConnectRepository @Inject constructor(
         HealthPermission.getWritePermission(TotalCaloriesBurnedRecord::class),
         HealthPermission.getWritePermission(ExerciseSessionRecord::class),
         HealthPermission.getWritePermission(ElevationGainedRecord::class),
+        HealthPermission.getWritePermission(FloorsClimbedRecord::class),
         HealthPermission.getWritePermission(SpeedRecord::class),
         HealthPermission.getWritePermission(HydrationRecord::class),
         HealthPermission.getWritePermission(WeightRecord::class),
@@ -176,13 +185,17 @@ class HealthConnectRepository @Inject constructor(
     )
 
     /**
-     * Route permission is optional: a user may refuse it and still expect their workouts to
-     * sync. Requiring it would fail the entire sync for a cosmetic extra, and the periodic
-     * worker would then fail silently forever for anyone who declined it.
+     * Route and floor permissions are optional: a user may refuse either and still expect their
+     * workouts to sync. Requiring them would fail the entire sync for a cosmetic extra, and the
+     * periodic worker would then fail silently forever for anyone who declined them.
      */
-    val requiredWritePermissions: Set<String> get() = writePermissions - HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE
+    val requiredWritePermissions: Set<String>
+        get() = writePermissions - HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE - floorsPermission
 
     val routePermission: String get() = HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE
+
+    /** The separately-prompted floor grant, for the "count flights of stairs" card. */
+    val floorsPermission: String get() = HealthPermission.getWritePermission(FloorsClimbedRecord::class)
 
     val allPermissions: Set<String> get() = writePermissions + readPermissions
 
@@ -209,6 +222,7 @@ class HealthConnectRepository @Inject constructor(
             missing = missing,
             grantedPermissions = granted,
             needsRoutePermission = coreMissing.isEmpty() && routePermission !in granted,
+            needsFloorsPermission = coreMissing.isEmpty() && floorsPermission !in granted,
         )
     }
 
@@ -216,8 +230,10 @@ class HealthConnectRepository @Inject constructor(
      * Forces every stored workout through the sync pipeline again.
      *
      * Bumping `healthConnectVersion` is what makes the next push a real write rather than a
-     * no-op, so a workout recorded before routes, laps, speed and elevation existed gains them
-     * retroactively. Returns the number of workouts queued.
+     * no-op, so a workout recorded before routes, laps, speed, cleaned elevation or floor counting
+     * existed gains them retroactively. Because the payload is recomputed from the stored track
+     * on every sync, the same bump also refreshes the title, the notes and the cleaned elevation
+     * of workouts that already had those fields. Returns the number of workouts queued.
      */
     suspend fun markAllWorkoutsForResync(): Int = withContext(Dispatchers.IO) {
         workoutDao.bumpAllHealthConnectVersions(System.currentTimeMillis())
@@ -358,6 +374,7 @@ class HealthConnectRepository @Inject constructor(
                 val cadenceGranted = HealthPermission.getWritePermission(StepsRecord::class) in granted
                 val speedGranted = HealthPermission.getWritePermission(SpeedRecord::class) in granted
                 val elevationGranted = HealthPermission.getWritePermission(ElevationGainedRecord::class) in granted
+                val floorsGranted = HealthPermission.getWritePermission(FloorsClimbedRecord::class) in granted
                 val device = Device(type = Device.TYPE_PHONE)
                 // Workout windows per day, so the day's passive step bucket can be published
                 // around them instead of over them. Sorted for a stable split.
@@ -373,7 +390,7 @@ class HealthConnectRepository @Inject constructor(
                     if (session.endTimeMs <= session.startTimeMs) continue
                     val startOffset = start.atZone(zone).offset
                     val endOffset = end.atZone(zone).offset
-                    val version = maxOf(session.healthConnectVersion, 1L)
+                    val version = HealthSyncRevision.publishable(session.healthConnectVersion)
                     val points = workoutDao.getPoints(session.id)
                     val info = HealthSessionInfo(
                         startTimeMs = session.startTimeMs,
@@ -385,6 +402,8 @@ class HealthConnectRepository @Inject constructor(
                         usesGps = session.usesGps,
                         paused = session.autoPaused,
                         elevationGainM = session.elevationGainM,
+                        elevationSource = ElevationSource.fromStorage(session.elevationSource),
+                        floorsClimbed = session.floorsClimbed,
                     )
                     val splits = WorkoutAnalyzer.trim(
                         points = points.map {
@@ -394,6 +413,7 @@ class HealthConnectRepository @Inject constructor(
                                 longitude = it.longitude,
                                 altitudeM = it.smoothedAltitudeM ?: it.altitudeM,
                                 accuracyM = it.accuracyM,
+                                verticalAccuracyM = it.verticalAccuracyM,
                                 speedMps = it.speedMps,
                                 segmentDistanceM = it.segmentDistanceM,
                                 cumulativeDistanceM = it.cumulativeDistanceM,
@@ -404,6 +424,7 @@ class HealthConnectRepository @Inject constructor(
                         trimStartMs = session.startTimeMs,
                         trimEndMs = session.endTimeMs,
                         splitMeters = if (settings.profile.unitSystem == UnitSystem.IMPERIAL) 1609.344 else 1_000.0,
+                        elevationSource = ElevationSource.fromStorage(session.elevationSource),
                     )?.splits.orEmpty()
                     val payload = HealthWorkoutMapper.build(
                         session = info,
@@ -418,6 +439,7 @@ class HealthConnectRepository @Inject constructor(
                                 cumulativeDistanceM = it.cumulativeDistanceM,
                                 cumulativeSteps = it.cumulativeSteps,
                                 activeElapsedMs = it.activeElapsedMs,
+                                verticalAccuracyM = it.verticalAccuracyM,
                             )
                         },
                         splits = splits,
@@ -438,7 +460,7 @@ class HealthConnectRepository @Inject constructor(
                                         longitude = location.longitude,
                                         altitude = location.altitudeM?.let { Length.meters(it) },
                                         horizontalAccuracy = location.horizontalAccuracyM?.let { Length.meters(it) },
-                                        verticalAccuracy = null,
+                                        verticalAccuracy = location.verticalAccuracyM?.let { Length.meters(it) },
                                     )
                                 },
                             )
@@ -454,8 +476,12 @@ class HealthConnectRepository @Inject constructor(
                         exerciseType = HealthExerciseTypes.fromCatalog(
                             catalogRepository.byId(session.workoutId)?.healthConnectExerciseType ?: "OTHER_WORKOUT",
                         ),
-                        title = session.workoutName,
-                        notes = session.notes.ifBlank { null },
+                        // A title is always published: a session with a blank name is unnamed in
+                        // every connected app, and Health Connect will not fall back to the
+                        // exercise type on its own. Notes are published only when there is
+                        // something to say, so an empty string does not create a blank note.
+                        title = HealthSessionInfo.publishedTitle(session.workoutName),
+                        notes = HealthSessionInfo.publishedNotes(session.notes),
                         // Segments are the active stretches only: a paused workout gets one per
                         // contiguous run of points, so the receiver can tell "paused" from
                         // "moving slowly".
@@ -536,6 +562,28 @@ class HealthConnectRepository @Inject constructor(
                                 clientRecordVersion = version,
                             ),
                         )
+                    }
+                    // Floors are barometer-only, on purpose. A GPS-only altitude series wanders
+                    // enough on flat ground to invent staircases, and Health Connect folds floors
+                    // into a daily total that people compare against their actual building — so a
+                    // guess here is worse than nothing. The permission is also optional: users who
+                    // connected before floor tracking existed simply do not get the record until
+                    // they grant it, and nothing else about their sync changes.
+                    if (floorsGranted) {
+                        val floors = HealthWorkoutMapper.floorsClimbed(info)
+                        if (floors >= HealthWorkoutMapper.MIN_FLOORS) {
+                            records += FloorsClimbedRecord(
+                                startTime = start,
+                                startZoneOffset = startOffset,
+                                endTime = end,
+                                endZoneOffset = endOffset,
+                                floors = floors,
+                                metadata = Metadata.manualEntry(
+                                    clientRecordId = HealthRecordIds.workoutFloors(session.id),
+                                    clientRecordVersion = version,
+                                ),
+                            )
+                        }
                     }
                     if (speedGranted && payload.speedSamples.isNotEmpty()) {
                         records += SpeedRecord(

@@ -31,7 +31,7 @@ import com.opentrack.health.data.local.entity.WorkoutTrackPointEntity
         SyncLogEntity::class,
         SensorBaselineEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -79,6 +79,54 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+        /**
+         * One column added by [MIGRATION_3_4], in the shape both the migration and its test need.
+         *
+         * Declared as data rather than three `execSQL` strings so the test can check the *intent*
+         * against Room's exported schema. A column added to an entity but forgotten here is the
+         * classic migration bug: it compiles, it ships, and it crashes on every existing install
+         * with "no such column".
+         */
+        data class AddedColumn(
+            val table: String,
+            val name: String,
+            val type: String,
+            val notNull: Boolean,
+            val defaultValue: String? = null,
+        ) {
+            /** The exact statement Android runs. Kept here so the test asserts what ships. */
+            val sql: String
+                get() = buildString {
+                    append("ALTER TABLE ").append(table).append(" ADD COLUMN ").append(name)
+                    append(' ').append(type)
+                    if (notNull) append(" NOT NULL")
+                    if (defaultValue != null) append(" DEFAULT ").append(defaultValue)
+                }
+        }
+
+        /** Every column v4 adds. Tests compare this against the exported schema. */
+        val MIGRATION_3_4_COLUMNS = listOf(
+            // Every pre-v4 workout predates barometric elevation tracking, so GPS is the honest
+            // default for the rows that already exist — not merely a convenient one.
+            AddedColumn("workout_sessions", "elevationSource", "TEXT", notNull = true, defaultValue = "'GPS'"),
+            AddedColumn("workout_sessions", "floorsClimbed", "REAL", notNull = true, defaultValue = "0"),
+            AddedColumn("workout_track_points", "verticalAccuracyM", "REAL", notNull = true, defaultValue = "0"),
+        )
+
+        /**
+         * v4 records which sensor produced the elevation gain, adds the barometric floor count,
+         * and stores the reported vertical accuracy so re-analysing a finished workout applies the
+         * same trust gate the live recording did.
+         *
+         * `healthConnectVersion` is deliberately not duplicated: it is already the persisted sync
+         * revision and the `clientRecordVersion` source, and a second counter would drift.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_3_4_COLUMNS.forEach { db.execSQL(it.sql) }
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
     }
 }

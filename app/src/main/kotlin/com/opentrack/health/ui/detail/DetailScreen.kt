@@ -67,9 +67,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.opentrack.health.domain.engine.ElevationSource
 import com.opentrack.health.domain.engine.RouteGeometry
 import com.opentrack.health.domain.model.ReliabilityTier
 import com.opentrack.health.domain.model.UnitSystem
+import com.opentrack.health.ui.common.Plural
 import com.opentrack.health.ui.common.UiFormat
 import com.opentrack.health.ui.components.EmbeddedInsets
 import com.opentrack.health.ui.components.MapScrimButton
@@ -85,6 +87,7 @@ import com.opentrack.health.ui.components.SectionHeader
 import com.opentrack.health.ui.components.TrendLineChart
 import com.opentrack.health.ui.components.paceColorFor
 import org.osmdroid.views.MapView
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -374,6 +377,11 @@ fun DetailScreen(
                         label = "Elevation",
                         value = UiFormat.elevation(session.elevationGainM, unit == UnitSystem.IMPERIAL),
                         modifier = Modifier.weight(1f),
+                        subvalue = if (analysis.elevationSource == ElevationSource.BAROMETER) {
+                            "Barometer"
+                        } else {
+                            "GPS altitude"
+                        },
                     )
                     MetricTile(
                         icon = Icons.Rounded.Straighten,
@@ -382,6 +390,23 @@ fun DetailScreen(
                         modifier = Modifier.weight(1f),
                         tint = MaterialTheme.colorScheme.secondary,
                     )
+                }
+            }
+
+            // Only shown when the count is real: a barometric source and at least one whole floor.
+            // A GPS-only workout has no honest floor number, so it gets no tile at all rather than
+            // a zero that implies "you climbed nothing".
+            if (session.elevationSource == ElevationSource.BAROMETER.name && session.floorsClimbed >= 1.0) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MetricTile(
+                            icon = Icons.Rounded.VerticalAlignTop,
+                            label = "Floors",
+                            value = Plural.of(session.floorsClimbed.roundToInt(), "floor"),
+                            modifier = Modifier.weight(1f),
+                            tint = MaterialTheme.colorScheme.tertiary,
+                        )
+                    }
                 }
             }
 

@@ -43,6 +43,8 @@ data class GpsSample(
     val satellitesUsed: Int = 0,
     val satellitesVisible: Int = 0,
     val stepsInLastFiveSeconds: Int? = null,
+    /** Reported vertical accuracy in metres, or null when the platform does not supply one. */
+    val verticalAccuracyM: Double? = null,
 )
 
 data class FilteredGpsPoint(

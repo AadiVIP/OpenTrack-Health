@@ -5,6 +5,8 @@ import com.opentrack.health.data.local.entity.WorkoutSessionEntity
 import com.opentrack.health.data.local.entity.WorkoutTrackPointEntity
 import com.opentrack.health.data.prefs.UserPreferencesRepository
 import com.opentrack.health.domain.engine.CalorieAndStrideCalculator
+import com.opentrack.health.domain.engine.ElevationFilter
+import com.opentrack.health.domain.engine.ElevationSource
 import com.opentrack.health.domain.engine.RoutePointData
 import com.opentrack.health.domain.engine.WorkoutAnalyzer
 import com.opentrack.health.domain.model.ActivityKind
@@ -12,6 +14,7 @@ import com.opentrack.health.domain.model.CatalogWorkout
 import com.opentrack.health.domain.model.ReliabilityTier
 import com.opentrack.health.domain.model.RoutePointSummary
 import com.opentrack.health.domain.model.WorkoutDetail
+import com.opentrack.health.health.HealthSyncRevision
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import java.util.UUID
@@ -98,9 +101,25 @@ class WorkoutRepository @Inject constructor(
         workoutDao.deleteOrphanPoints()
     }
 
+    /**
+     * Saves notes and marks the workout for a Health Connect rewrite.
+     *
+     * The deterministic `clientRecordId` keeps the record identity stable, so the higher
+     * `healthConnectVersion` turns this into an in-place update of the same exercise session
+     * rather than a duplicate. Without the bump, Health Connect would keep the old notes forever
+     * because it treats an unchanged version as "nothing to do".
+     */
     suspend fun updateNotes(id: String, notes: String) {
         val session = workoutDao.getById(id) ?: return
-        workoutDao.updateSession(session.copy(notes = notes, updatedAt = System.currentTimeMillis(), healthConnectVersion = session.healthConnectVersion + 1))
+        val trimmed = notes.trim()
+        if (trimmed == session.notes) return
+        workoutDao.updateSession(
+            session.copy(
+                notes = trimmed,
+                updatedAt = System.currentTimeMillis(),
+                healthConnectVersion = HealthSyncRevision.next(session.healthConnectVersion),
+            ),
+        )
     }
 
     suspend fun delete(id: String) = workoutDao.removeSession(id)
@@ -116,6 +135,7 @@ class WorkoutRepository @Inject constructor(
                 longitude = it.longitude,
                 altitudeM = it.smoothedAltitudeM ?: it.altitudeM,
                 accuracyM = it.accuracyM,
+                verticalAccuracyM = it.verticalAccuracyM,
                 speedMps = it.speedMps,
                 segmentDistanceM = it.segmentDistanceM,
                 cumulativeDistanceM = it.cumulativeDistanceM,
@@ -125,7 +145,13 @@ class WorkoutRepository @Inject constructor(
         }
         val minStart = maxOf(requestedStartMs, session.originalStartTimeMs ?: session.startTimeMs)
         val maxEnd = minOf(requestedEndMs, session.originalEndTimeMs ?: session.endTimeMs)
-        val summary = WorkoutAnalyzer.trim(route, minStart, maxEnd)
+        val source = ElevationSource.fromStorage(session.elevationSource)
+        val summary = WorkoutAnalyzer.trim(
+            points = route,
+            trimStartMs = minStart,
+            trimEndMs = maxEnd,
+            elevationSource = source,
+        )
             ?: return Result.failure(IllegalArgumentException("Trim window is too short"))
         if (summary.activeDurationMs < WorkoutAnalyzer.MIN_TRIM_WINDOW_MS) {
             return Result.failure(IllegalArgumentException("Keep at least 15 seconds of activity"))
@@ -152,6 +178,13 @@ class WorkoutRepository @Inject constructor(
             distanceMeters = summary.distanceM,
             steps = summary.steps,
             elevationGainM = summary.elevationGainM,
+            // Floors follow the trimmed gain, so a cropped walk cannot keep the stair count of
+            // the part that was cut away. GPS-sourced sessions stay at zero.
+            floorsClimbed = if (session.elevationSource == ElevationSource.BAROMETER.name) {
+                ElevationFilter.floorsFromGain(summary.elevationGainM)
+            } else {
+                0.0
+            },
             avgSpeedMps = summary.avgSpeedMps,
             avgPaceSecPerKm = summary.avgPaceSecPerKm,
             activeCalories = calories.activeCalories,
@@ -164,7 +197,7 @@ class WorkoutRepository @Inject constructor(
             originalStartTimeMs = session.originalStartTimeMs ?: session.startTimeMs,
             originalEndTimeMs = session.originalEndTimeMs ?: session.endTimeMs,
             healthConnectSyncedAt = null,
-            healthConnectVersion = session.healthConnectVersion + 1,
+            healthConnectVersion = HealthSyncRevision.next(session.healthConnectVersion),
             updatedAt = System.currentTimeMillis(),
         )
         workoutDao.replaceSession(updated, keptPoints)
@@ -200,7 +233,7 @@ class WorkoutRepository @Inject constructor(
             activeCalories = calories.activeCalories,
             totalCalories = calories.totalCalories,
             healthConnectSyncedAt = null,
-            healthConnectVersion = session.healthConnectVersion + 1,
+            healthConnectVersion = HealthSyncRevision.next(session.healthConnectVersion),
             updatedAt = System.currentTimeMillis(),
         )
         workoutDao.updateSession(updated)
