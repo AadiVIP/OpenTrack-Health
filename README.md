@@ -106,7 +106,7 @@ instead of forcing an uninstall.
 
 ## Testing
 
-**326 unit tests across 28 classes**, all pure JVM — no Robolectric, no mock framework. The
+**335 unit tests across 29 classes**, all pure JVM — no Robolectric, no mock framework. The
 consequence is that the testable core is genuinely testable: the sensor fusion engine, GPS state
 machine, track filter, elevation filter, auto-pause policy, tile grid, calorie and stride
 calculator, GPX writer, backup validation, Health Connect mapping and Room migrations all take
@@ -187,7 +187,7 @@ Requested at the point of use, and the app degrades rather than failing when the
 
 ## Status
 
-`1.0.0` (versionCode 1). See the [releases page](https://github.com/AadiVIP/OpenTrack-Health/releases)
+`1.0.1` (versionCode 2). See the [releases page](https://github.com/AadiVIP/OpenTrack-Health/releases)
 for signed APKs; they use a stable release key, so a newer build installs over an older one in place.
 
 ---
