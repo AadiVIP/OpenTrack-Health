@@ -176,7 +176,6 @@ Requested at the point of use, and the app degrades rather than failing when the
 
 ## Known limits
 
-- **No license file is included.** Treat the source as all-rights-reserved until one is added.
 - **Health Connect requires Android 9+ and the Health Connect app** (Android 13) or platform support
   (Android 14+).
 - **Map tiles © OpenStreetMap contributors**, under the ODbL. Attribution is shown in the app.
@@ -190,3 +189,22 @@ Requested at the point of use, and the app degrades rather than failing when the
 
 `1.0.0` (versionCode 1). See the [releases page](https://github.com/AadiVIP/OpenTrack-Health/releases)
 for signed APKs; they use a stable release key, so a newer build installs over an older one in place.
+
+---
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).
+
+```
+Copyright 2026 Aadi Shekhar
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+```
+
+Third-party attributions: map tiles © OpenStreetMap contributors (ODbL); the workout catalogue's
+MET values are public population averages. Library licences are their own.

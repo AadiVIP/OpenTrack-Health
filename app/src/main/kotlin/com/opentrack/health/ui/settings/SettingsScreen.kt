@@ -1,6 +1,8 @@
 package com.opentrack.health.ui.settings
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -34,7 +36,9 @@ import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Flag
@@ -69,6 +73,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +81,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -91,11 +97,13 @@ import com.opentrack.health.domain.model.ThemeMode
 import com.opentrack.health.domain.model.UnitSystem
 import com.opentrack.health.domain.model.UserProfile
 import com.opentrack.health.health.HealthAvailability
+import com.opentrack.health.ui.common.AppLinks
 import com.opentrack.health.ui.common.LocationPermissions
 import com.opentrack.health.ui.common.UiFormat
 import com.opentrack.health.ui.components.ChipLabel
 import com.opentrack.health.ui.components.ChipRow
 import com.opentrack.health.ui.components.SectionHeader
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -117,6 +125,9 @@ fun SettingsScreen(
     val cacheFiles by viewModel.mapCacheFiles.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
+    // Hoisted so a failed Intent launch can report through the same snackbar host the rest of
+    // the screen uses, instead of silently doing nothing.
+    val snackbarScope = rememberCoroutineScope()
     val powerManager = remember { context.getSystemService(PowerManager::class.java) }
     var batteryIgnored by remember { mutableStateOf(powerManager.isIgnoringBatteryOptimizations(context.packageName)) }
     var permissionTick by remember { mutableIntStateOf(0) }
@@ -149,6 +160,7 @@ fun SettingsScreen(
     var showGoals by remember { mutableStateOf(false) }
     var showStride by remember { mutableStateOf(false) }
     var showAutoPauseCustom by remember { mutableStateOf(false) }
+    var showLicense by remember { mutableStateOf(false) }
     var pendingRestore by remember { mutableStateOf<Uri?>(null) }
     val imperial = settings.profile.unitSystem == UnitSystem.IMPERIAL
 
@@ -789,6 +801,26 @@ fun SettingsScreen(
                             )
                         }
                     }
+                    Spacer(Modifier.height(4.dp))
+                    SettingsRow(
+                        icon = Icons.Rounded.Code,
+                        title = "Source code",
+                        // The bare host/path reads as an address; the scheme is noise in a subtitle.
+                        subtitle = AppLinks.REPO_DISPLAY,
+                        onClick = {
+                            if (!openUrl(context, AppLinks.REPO_URL)) {
+                                snackbarScope.launch {
+                                    snackbar.showSnackbar("No app available to open ${AppLinks.REPO_URL}")
+                                }
+                            }
+                        },
+                    )
+                    SettingsRow(
+                        icon = Icons.Rounded.Description,
+                        title = "License",
+                        subtitle = AppLinks.LICENSE_NAME,
+                        onClick = { showLicense = true },
+                    )
                 }
             }
         }
@@ -845,6 +877,20 @@ fun SettingsScreen(
             onSave = { seconds ->
                 viewModel.setAutoPauseDelay(seconds)
                 showAutoPauseCustom = false
+            },
+        )
+    }
+
+    if (showLicense) {
+        LicenseDialog(
+            onDismiss = { showLicense = false },
+            onViewOnGitHub = {
+                if (!openUrl(context, AppLinks.LICENSE_URL)) {
+                    snackbarScope.launch {
+                        snackbar.showSnackbar("No app available to open ${AppLinks.LICENSE_URL}")
+                    }
+                }
+                showLicense = false
             },
         )
     }
@@ -929,6 +975,12 @@ private fun SettingsRow(
                 subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                // A URL is a single unbreakable token; at 320 dp the default composition would
+                // split it mid-word. One clamped line keeps the row height stable and reads as
+                // an address. Every other subtitle here is short enough to lose nothing.
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Icon(
@@ -1198,6 +1250,82 @@ private fun StrideDialog(
             }) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/**
+ * Opens [url] in whatever handles `VIEW` intents, returning false if nothing does.
+ *
+ * Both exceptions are real on Android: a device with no browser at all throws
+ * `ActivityNotFoundException`, and a device where the only handler is disabled or restricted by
+ * device policy throws `SecurityException`. Returning a boolean rather than swallowing the failure
+ * lets the caller surface a snackbar instead of leaving the user staring at a dead row.
+ */
+private fun openUrl(context: Context, url: String): Boolean = try {
+    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    true
+} catch (_: ActivityNotFoundException) {
+    false
+} catch (_: SecurityException) {
+    false
+}
+
+/**
+ * Offline copy of the licence summary, plus a link to the authoritative text.
+ *
+ * Deliberately not a WebView: the point of the dialog is that it works with no network and no
+ * browser, and a WebView would fail at exactly the moment it is needed. The summary is short
+ * enough to read but says the four things an Apache-2.0 user actually needs to know; the button
+ * exists for anyone who wants the operative text.
+ */
+@Composable
+private fun LicenseDialog(
+    onDismiss: () -> Unit,
+    onViewOnGitHub: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(AppLinks.LICENSE_NAME) },
+        text = {
+            Column(
+                modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    AppLinks.COPYRIGHT,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "OpenTrack Health is free and open source. You may:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                AppLinks.LICENSE_SUMMARY.forEach { line ->
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(
+                            "•",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(line, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text(
+                    "These bullets are a summary, not the licence. The full text is in the LICENSE " +
+                        "file in the repository and governs your use.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onViewOnGitHub) { Text("View on GitHub") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        },
     )
 }
 
