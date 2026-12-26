@@ -190,7 +190,7 @@ Requested at the point of use, and the app degrades rather than failing when the
 
 ## Status
 
-`1.0.1` (versionCode 2). See the [releases page](https://github.com/AadiVIP/OpenTrack-Health/releases)
+`1.0.2` (versionCode 3). See the [releases page](https://github.com/AadiVIP/OpenTrack-Health/releases)
 for signed APKs; they use a stable release key, so a newer build installs over an older one in place.
 
 ---
