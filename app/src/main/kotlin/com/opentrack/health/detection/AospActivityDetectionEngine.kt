@@ -9,6 +9,9 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.core.content.ContextCompat
 import com.opentrack.health.data.prefs.UserPreferencesRepository
+import com.opentrack.health.domain.detection.AutoDetectionPolicy
+import com.opentrack.health.domain.detection.CandidateKinematics
+import com.opentrack.health.domain.detection.DetectedMovement
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -117,8 +120,19 @@ class AospActivityDetectionEngine @Inject constructor(
                 lastStepTotal.coerceAtLeast(0)
             }
             val cadence = steps / minutes.toDouble()
-            if (steps >= 60 && cadence >= 70.0) {
-                val movement = if (cadence >= 140.0) DetectedMovement.RUNNING else DetectedMovement.WALKING
+            // The cadence classifier feeds the same pure sanity checks as Play Services: a
+            // movement the policy would reject can never open a candidate here either.
+            val movement = when {
+                cadence >= 140.0 -> DetectedMovement.RUNNING
+                cadence >= AutoDetectionPolicy.WALK_MIN_CADENCE_SPM -> DetectedMovement.WALKING
+                else -> null
+            }
+            if (steps >= 60 && movement != null &&
+                AutoDetectionPolicy.isCandidateAllowed(
+                    movement,
+                    CandidateKinematics(stepCadenceSpm = cadence),
+                )
+            ) {
                 eventBus.emit(
                     RawActivityEvent(
                         movement = movement,
@@ -126,6 +140,7 @@ class AospActivityDetectionEngine @Inject constructor(
                         atMs = windowStartMs,
                         alreadySustained = true,
                         measuredSteps = steps,
+                        stepCadenceSpm = cadence,
                     ),
                 )
             }

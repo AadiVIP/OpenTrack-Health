@@ -36,6 +36,12 @@ import com.opentrack.health.data.local.entity.WorkoutTrackPointEntity
 import com.opentrack.health.data.prefs.UserPreferencesRepository
 import com.opentrack.health.data.repository.CatalogRepository
 import com.opentrack.health.data.repository.WorkoutRepository
+import com.opentrack.health.detection.ActivityDetectionCoordinator
+import com.opentrack.health.detection.VehicleEvidenceTracker
+import com.opentrack.health.domain.detection.AutoAbortInput
+import com.opentrack.health.domain.detection.AutoAbortState
+import com.opentrack.health.domain.detection.AutoDetectionPolicy
+import com.opentrack.health.domain.detection.MotionGrade
 import com.opentrack.health.domain.engine.AutoPausePolicy
 import com.opentrack.health.domain.engine.CalorieAndStrideCalculator
 import com.opentrack.health.domain.engine.ElevationTracker
@@ -84,6 +90,7 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
     @Inject lateinit var prefs: UserPreferencesRepository
     @Inject lateinit var workoutRepository: WorkoutRepository
     @Inject lateinit var healthSyncScheduler: HealthSyncScheduler
+    @Inject lateinit var vehicleEvidence: VehicleEvidenceTracker
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -107,6 +114,12 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
     private var manuallyPaused = false
     private var autoStarted = false
     private var sessionId = ""
+    /** Wall-clock instant an auto-started recording began; anchors the five-minute abort guard. */
+    private var autoAbortStartMs = 0L
+    private var autoAbortState = AutoAbortState()
+    private val gradeSamples = ArrayDeque<GradeSample>()
+    private var gpsGradeDistanceM = 0.0
+    private var flushJob: Job? = null
     private var workout: CatalogWorkout? = null
     private var settings: AppSettings = AppSettings()
     private var activityKind = ActivityKind.OTHER
@@ -283,6 +296,7 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
                 applyResume()
             }
             ACTION_STOP -> if (started) finishWorkout() else stopWithoutSession()
+            ACTION_DISCARD -> if (started && autoStarted) discardAutoStartedWorkout()
             ACTION_REFRESH -> {
                 if (started) {
                     // The app just became visible (or settings changed). A session started from
@@ -363,6 +377,10 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
             currentTotalCalories = 0.0
             currentCadence = 0.0
             stepSamples.clear()
+            autoAbortStartMs = System.currentTimeMillis()
+            autoAbortState = AutoAbortState()
+            gradeSamples.clear()
+            gpsGradeDistanceM = 0.0
             locationTypeClaimed = false
             fusion.reset()
             fusion.seed(initialSteps, initialDistanceMeters)
@@ -421,6 +439,13 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
         val nowElapsed = SystemClock.elapsedRealtime()
         val nowWall = System.currentTimeMillis()
         val durationMs = activeDurationMs(nowElapsed)
+
+        // Auto-started sessions are watched for vehicle motion for their first five minutes.
+        // A manual session is never auto-discarded.
+        if (autoStarted && autoAbortState.monitoring && evaluateAutoAbortGuard(nowWall)) {
+            discardAutoStartedWorkout()
+            return
+        }
 
         // A silent GPS_PROVIDER never fires a callback, so nothing would otherwise notice that it
         // has gone quiet. Re-evaluating once a second is what actually starts the FUSED warm-up
@@ -815,6 +840,7 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
             lastLongitude = point.longitude
             lastAcceptedSpeedMps = point.speedMps
             lastAcceptedAltitudeM = point.smoothedAltitudeM ?: point.altitudeM
+            recordGradeSample(now, point.smoothedAltitudeM ?: point.altitudeM, point.segmentDistanceM)
             if (!elevationTracker.barometerActive) {
                 // Raw altitude, and only with its own accuracy and the distance walked so far: the
                 // filter drops the cold-start cliff, the slow multipath wave and the jitter that
@@ -1043,7 +1069,15 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
                 null
             }
         }
-        if (toSave != null) serviceScope.launch { workoutRepository.appendPoints(toSave) }
+        if (toSave != null) {
+            // Chain flushes so a discard only has to await the newest job; every earlier write
+            // has completed by the time it finishes.
+            val previous = flushJob
+            flushJob = serviceScope.launch {
+                previous?.join()
+                workoutRepository.appendPoints(toSave)
+            }
+        }
     }
 
     private fun playCuesIfNeeded(durationMs: Long) {
@@ -1114,7 +1148,7 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
         )
         val text = "$status • $distance • $pace /km • ${WorkoutAnalyzer.formatDuration(duration)}"
         notificationText = text
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(com.opentrack.health.R.drawable.ic_quick_workout)
             .setContentTitle(title)
             .setContentText(text)
@@ -1124,6 +1158,15 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(pending)
+        if (shouldOfferVehicleDiscard()) {
+            val discardAction = PendingIntent.getService(
+                this, 14,
+                Intent(this, WorkoutTrackingService::class.java).setAction(ACTION_DISCARD),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            builder.addAction(0, "Discard (Vehicle)", discardAction)
+        }
+        return builder
             .addAction(0, if (paused) "Resume" else "Pause", pauseAction)
             .addAction(0, "Stop", stopAction)
             .build()
@@ -1234,6 +1277,123 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
             stopSelf()
         }
     }
+
+    /** True for any running auto-started session, so false detections can be thrown away. */
+    private fun shouldOfferVehicleDiscard(): Boolean = started && autoStarted
+
+    /**
+     * Feeds the latest vehicle confidence, GPS speed and grade into the pure auto-abort policy.
+     * Returns true when the session must be discarded as a false vehicle detection.
+     */
+    private fun evaluateAutoAbortGuard(nowWall: Long): Boolean {
+        val fixFresh = lastFixWallMs > 0L && nowWall - lastFixWallMs <= AUTO_ABORT_FIX_TTL_MS
+        val accuracy = lastAccuracy
+        val trustSpeed = fixFresh && accuracy != null &&
+            accuracy.isFinite() && accuracy <= AutoDetectionPolicy.GPS_SPEED_MAX_ACCURACY_M.toFloat()
+        val speed = if (!paused && trustSpeed) lastAcceptedSpeedMps else null
+        val result = AutoDetectionPolicy.evaluateAutoAbort(
+            AutoAbortInput(
+                nowMs = nowWall,
+                autoStarted = autoStarted,
+                workoutStartMs = autoAbortStartMs,
+                activityKind = activityKind,
+                vehicleConfidence = vehicleEvidence.freshConfidence(nowWall),
+                gpsSpeedMps = speed,
+                grade = if (speed != null) currentGrade() else MotionGrade.UNKNOWN,
+            ),
+            autoAbortState,
+        )
+        autoAbortState = result.state
+        return result.abortReason != null
+    }
+
+    private fun recordGradeSample(nowWall: Long, altitudeM: Double?, segmentM: Double) {
+        if (altitudeM == null || !altitudeM.isFinite()) return
+        val step = if (segmentM.isFinite() && segmentM > 0.0) segmentM else 0.0
+        gpsGradeDistanceM += step
+        gradeSamples.addLast(GradeSample(nowWall, altitudeM, gpsGradeDistanceM))
+        while (gradeSamples.size > 2 && nowWall - gradeSamples.first().atMs > GRADE_WINDOW_MS) {
+            gradeSamples.removeFirst()
+        }
+    }
+
+    /** Terrain gradient over the recent GPS altitude and distance samples. */
+    private fun currentGrade(): MotionGrade {
+        val newest = gradeSamples.lastOrNull() ?: return MotionGrade.UNKNOWN
+        val reference = gradeSamples.firstOrNull {
+            newest.atMs - it.atMs <= GRADE_WINDOW_MS &&
+                newest.distanceM - it.distanceM >= AutoDetectionPolicy.MIN_GRADE_DISTANCE_M
+        } ?: return MotionGrade.UNKNOWN
+        return AutoDetectionPolicy.gradeOf(
+            altitudeDeltaM = newest.altitudeM - reference.altitudeM,
+            horizontalDistanceM = newest.distanceM - reference.distanceM,
+        )
+    }
+
+    /**
+     * Aborts an auto-started session because vehicle motion was detected (or the user tapped
+     * "Discard (Vehicle)"). Nothing is saved to Room and nothing is sent to Health Connect.
+     */
+    private fun discardAutoStartedWorkout() {
+        if (!started || !autoStarted) return
+        started = false
+        running = false
+        paused = false
+        tickJob?.cancel()
+        settingsJob?.cancel()
+        synchronized(gpsLock) { pendingPoints.clear() }
+        val inFlightFlush = flushJob
+        finalizeScope.launch {
+            // Any points already flushed for this session must not linger as orphans.
+            runCatching { inFlightFlush?.join() }
+            runCatching { workoutRepository.cleanupOrphanPoints() }
+            controller.publish(
+                controller.state.value.copy(
+                    running = false,
+                    paused = false,
+                    autoPaused = false,
+                ),
+            )
+            notifyAutoDetectedWorkoutCancelled()
+            cleanupService()
+        }
+    }
+
+    private fun notifyAutoDetectedWorkoutCancelled() {
+        runCatching {
+            notificationManager.createNotificationChannel(
+                NotificationChannel(
+                    ActivityDetectionCoordinator.CHANNEL_DETECTION,
+                    getString(com.opentrack.health.R.string.notification_channel_detection),
+                    NotificationManager.IMPORTANCE_HIGH,
+                ),
+            )
+            val open = PendingIntent.getActivity(
+                this,
+                15,
+                Intent(this, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val notification = NotificationCompat.Builder(this, ActivityDetectionCoordinator.CHANNEL_DETECTION)
+                .setSmallIcon(com.opentrack.health.R.drawable.ic_quick_workout)
+                .setContentTitle(AutoDetectionPolicy.CANCELLED_NOTIFICATION_TEXT)
+                .setContentText("Nothing was saved or synced.")
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setTimeoutAfter(CANCELLED_NOTIFICATION_TIMEOUT_MS)
+                .setContentIntent(open)
+                .build()
+            notificationManager.notify(CANCELLED_NOTIFICATION_ID, notification)
+        }
+    }
+
+    private data class GradeSample(
+        val atMs: Long,
+        val altitudeM: Double,
+        val distanceM: Double,
+    )
 
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
@@ -1403,6 +1563,7 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
         const val ACTION_PAUSE = "com.opentrack.health.action.PAUSE_WORKOUT"
         const val ACTION_RESUME = "com.opentrack.health.action.RESUME_WORKOUT"
         const val ACTION_STOP = "com.opentrack.health.action.STOP_WORKOUT"
+        const val ACTION_DISCARD = "com.opentrack.health.action.DISCARD_WORKOUT"
         const val ACTION_REFRESH = "com.opentrack.health.action.REFRESH_WORKOUT"
         const val EXTRA_WORKOUT_ID = "workout_id"
         const val EXTRA_AUTO_STARTED = "auto_started"
@@ -1411,5 +1572,9 @@ class WorkoutTrackingService : android.app.Service(), SensorEventListener {
         const val EXTRA_INITIAL_DISTANCE = "initial_distance"
         const val CHANNEL_ID = "active_workout"
         const val NOTIFICATION_ID = 4101
+        const val CANCELLED_NOTIFICATION_ID = 4203
+        const val CANCELLED_NOTIFICATION_TIMEOUT_MS = 15_000L
+        private const val AUTO_ABORT_FIX_TTL_MS = 15_000L
+        private const val GRADE_WINDOW_MS = 30_000L
     }
 }

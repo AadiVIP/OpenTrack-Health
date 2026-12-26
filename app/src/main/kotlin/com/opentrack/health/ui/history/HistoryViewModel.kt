@@ -6,6 +6,7 @@ import com.opentrack.health.data.prefs.UserPreferencesRepository
 import com.opentrack.health.data.repository.WorkoutRepository
 import com.opentrack.health.data.local.entity.WorkoutSessionEntity
 import com.opentrack.health.domain.model.AppSettings
+import com.opentrack.health.health.HealthConnectRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +28,7 @@ data class HistoryStats(
 class HistoryViewModel @Inject constructor(
     private val workoutRepository: WorkoutRepository,
     private val prefs: UserPreferencesRepository,
+    private val healthConnectRepository: HealthConnectRepository,
 ) : ViewModel() {
 
     val query = MutableStateFlow("")
@@ -65,7 +67,11 @@ class HistoryViewModel @Inject constructor(
 
     fun delete(id: String, onDeleted: () -> Unit) {
         viewModelScope.launch {
-            runCatching { workoutRepository.delete(id) }.onSuccess { onDeleted() }
+            runCatching { workoutRepository.delete(id) }.onSuccess {
+                // Best-effort removal of the same workout's Health Connect records.
+                runCatching { healthConnectRepository.deleteWorkoutRecords(id) }
+                onDeleted()
+            }
         }
     }
 }

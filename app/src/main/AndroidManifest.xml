@@ -135,6 +135,7 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="com.opentrack.health.action.ACTIVITY_TRANSITION" />
+                <action android:name="com.opentrack.health.action.ACTIVITY_UPDATE" />
             </intent-filter>
         </receiver>
 

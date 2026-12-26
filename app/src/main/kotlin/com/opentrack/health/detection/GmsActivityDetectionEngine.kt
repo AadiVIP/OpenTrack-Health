@@ -24,10 +24,17 @@ class GmsActivityDetectionEngine @Inject constructor(
     override val engineName: String = "Play Services Activity Recognition"
     private var running = false
 
-    private fun pendingIntent(): PendingIntent = PendingIntent.getBroadcast(
+    private fun transitionPendingIntent(): PendingIntent = PendingIntent.getBroadcast(
         context,
         REQUEST_CODE,
         Intent(context, AutoActivityReceiver::class.java).setAction(AutoActivityReceiver.ACTION_TRANSITION),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+    )
+
+    private fun activityPendingIntent(): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        ACTIVITY_REQUEST_CODE,
+        Intent(context, AutoActivityReceiver::class.java).setAction(AutoActivityReceiver.ACTION_ACTIVITY),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
     )
 
@@ -61,8 +68,14 @@ class GmsActivityDetectionEngine @Inject constructor(
         }
         val request = ActivityTransitionRequest(transitions)
         return runCatching {
-            ActivityRecognition.getClient(context)
-                .requestActivityTransitionUpdates(request, pendingIntent())
+            val client = ActivityRecognition.getClient(context)
+            client.requestActivityTransitionUpdates(request, transitionPendingIntent())
+                .addOnSuccessListener { running = true }
+                .addOnFailureListener { running = false }
+            // Transition broadcasts carry no confidence, and the vehicle veto depends on it: a
+            // scooter in traffic produces ON_BICYCLE transitions too. Confidence batches every
+            // 30 s are what let the policy see IN_VEHICLE alongside the bicycle label.
+            client.requestActivityUpdates(ACTIVITY_UPDATE_INTERVAL_MS, activityPendingIntent())
                 .addOnSuccessListener { running = true }
                 .addOnFailureListener { running = false }
             true
@@ -72,12 +85,16 @@ class GmsActivityDetectionEngine @Inject constructor(
     override fun stop() {
         if (!isAvailable()) return
         runCatching {
-            ActivityRecognition.getClient(context).removeActivityTransitionUpdates(pendingIntent())
+            val client = ActivityRecognition.getClient(context)
+            client.removeActivityTransitionUpdates(transitionPendingIntent())
+            client.removeActivityUpdates(activityPendingIntent())
         }
         running = false
     }
 
     private companion object {
         const val REQUEST_CODE = 7301
+        const val ACTIVITY_REQUEST_CODE = 7302
+        const val ACTIVITY_UPDATE_INTERVAL_MS = 30_000L
     }
 }

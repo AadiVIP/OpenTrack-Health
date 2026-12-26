@@ -90,6 +90,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opentrack.health.domain.model.AudioCuePresets
 import com.opentrack.health.domain.model.AutoPauseDelay
 import com.opentrack.health.domain.model.BiologicalSex
+import com.opentrack.health.domain.model.DetectionMode
 import com.opentrack.health.domain.model.Goals
 import com.opentrack.health.domain.model.formatAutoPauseSeconds
 import com.opentrack.health.domain.model.SensorOverride
@@ -355,6 +356,44 @@ fun SettingsScreen(
                         checked = settings.sensors.autoDetectionEnabled,
                         onCheckedChange = viewModel::setAutoDetection,
                     )
+                    if (settings.sensors.autoDetectionEnabled) {
+                        Text("Detection Mode", style = MaterialTheme.typography.labelLarge)
+                        ChipRow {
+                            FilterChip(
+                                selected = settings.sensors.detectionMode == DetectionMode.SUGGEST,
+                                onClick = { viewModel.setDetectionMode(DetectionMode.SUGGEST) },
+                                label = { ChipLabel("Suggest (notify)") },
+                            )
+                            FilterChip(
+                                selected = settings.sensors.detectionMode == DetectionMode.AUTO_START,
+                                onClick = { viewModel.setDetectionMode(DetectionMode.AUTO_START) },
+                                label = { ChipLabel("Auto-start") },
+                            )
+                        }
+                        Text("Activities to Auto-Detect", style = MaterialTheme.typography.labelLarge)
+                        ChipRow {
+                            FilterChip(
+                                selected = settings.sensors.autoDetectWalking,
+                                onClick = { viewModel.setAutoDetectWalking(!settings.sensors.autoDetectWalking) },
+                                label = { ChipLabel("Walking") },
+                            )
+                            FilterChip(
+                                selected = settings.sensors.autoDetectRunning,
+                                onClick = { viewModel.setAutoDetectRunning(!settings.sensors.autoDetectRunning) },
+                                label = { ChipLabel("Running") },
+                            )
+                            FilterChip(
+                                selected = settings.sensors.autoDetectCycling,
+                                onClick = { viewModel.setAutoDetectCycling(!settings.sensors.autoDetectCycling) },
+                                label = { ChipLabel("Cycling") },
+                            )
+                        }
+                        Text(
+                            "Cycling auto-detection can mistake scooters and motorbikes in slow traffic; keep it off or use Suggest mode if you ride a two-wheeler.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     SettingSwitch(
                         title = "Prefer Play Services detection",
                         subtitle = "Uses only the Activity Recognition API. GPS tracking itself never uses Play Services.",

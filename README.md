@@ -30,8 +30,10 @@ minSdk 28    targetSdk 35    compileSdk 36    Kotlin 2.0.21    AGP 8.10.1    Gra
   plus a custom value), applies immediately even mid-workout, and never fires on strength or
   mobility sessions where staying still is the point.
 - **Automatic workout detection** via Play Services Activity Recognition, with a pure-AOSP fallback
-  that uses the significant-motion sensor to wake a short sampling window. Neither runs GPS or a
-  foreground service while idle.
+  that uses the significant-motion sensor to wake a short sampling window. A vehicle veto and
+  five-minute cooldown reject scooter and motorbike motion, cycling is opt-in, Suggest mode asks
+  before recording, and auto-started sessions abort if vehicle motion appears in their first five
+  minutes. Neither engine runs GPS or a foreground service while idle.
 
 ### Elevation
 
@@ -106,7 +108,7 @@ instead of forcing an uninstall.
 
 ## Testing
 
-**335 unit tests across 29 classes**, all pure JVM — no Robolectric, no mock framework. The
+**357 unit tests across 30 classes**, all pure JVM — no Robolectric, no mock framework. The
 consequence is that the testable core is genuinely testable: the sensor fusion engine, GPS state
 machine, track filter, elevation filter, auto-pause policy, tile grid, calorie and stride
 calculator, GPX writer, backup validation, Health Connect mapping and Room migrations all take
@@ -123,6 +125,7 @@ Standard layered Android: Hilt for dependency injection, MVVM with `StateFlow`, 
 
 ```
 domain/engine/     pure logic, no Android dependencies, heavily unit-tested
+domain/detection/  pure auto-detection policy (vehicle veto, cooldown, auto-abort guard)
 domain/model/      @Serializable models and enums
 data/local/        Room v4 — entities, DAOs, four schema versions and explicit migrations
 data/prefs/        Preferences DataStore, one JSON settings blob

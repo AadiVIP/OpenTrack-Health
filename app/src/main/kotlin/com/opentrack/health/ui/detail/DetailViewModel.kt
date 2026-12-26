@@ -26,6 +26,7 @@ import com.opentrack.health.data.maps.OsmTileFetcher
 import com.opentrack.health.data.maps.OsmTileStore
 import com.opentrack.health.domain.engine.OfflineTileCacher
 import com.opentrack.health.domain.engine.RouteBounds
+import com.opentrack.health.health.HealthConnectRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
@@ -106,6 +107,7 @@ class DetailViewModel @Inject constructor(
     private val workoutRepository: WorkoutRepository,
     private val catalogRepository: CatalogRepository,
     private val backupManager: BackupManager,
+    private val healthConnectRepository: HealthConnectRepository,
     prefs: UserPreferencesRepository,
 ) : ViewModel() {
 
@@ -372,6 +374,9 @@ class DetailViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { workoutRepository.delete(workoutId) }
                 .onSuccess {
+                    // Local deletion already succeeded; Health Connect cleanup is best effort and
+                    // must never block or fail removing the workout from this device.
+                    runCatching { healthConnectRepository.deleteWorkoutRecords(workoutId) }
                     _message.value = "Workout deleted"
                     onDeleted()
                 }

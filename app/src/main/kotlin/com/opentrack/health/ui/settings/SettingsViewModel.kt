@@ -11,6 +11,7 @@ import com.opentrack.health.data.prefs.UserPreferencesRepository
 import com.opentrack.health.domain.model.AppSettings
 import com.opentrack.health.domain.model.AutoPauseDelay
 import com.opentrack.health.domain.model.BiologicalSex
+import com.opentrack.health.domain.model.DetectionMode
 import com.opentrack.health.domain.model.SensorOverride
 import com.opentrack.health.domain.model.StrideSettings
 import com.opentrack.health.domain.model.ThemeMode
@@ -129,6 +130,22 @@ class SettingsViewModel @Inject constructor(
 
     fun setPlayServicesDetection(enabled: Boolean) {
         viewModelScope.launch { prefs.update { it.copy(sensors = it.sensors.copy(usePlayServicesDetection = enabled)) } }
+    }
+
+    fun setDetectionMode(mode: DetectionMode) {
+        viewModelScope.launch { prefs.update { it.copy(sensors = it.sensors.copy(detectionMode = mode)) } }
+    }
+
+    fun setAutoDetectWalking(enabled: Boolean) {
+        viewModelScope.launch { prefs.update { it.copy(sensors = it.sensors.copy(autoDetectWalking = enabled)) } }
+    }
+
+    fun setAutoDetectRunning(enabled: Boolean) {
+        viewModelScope.launch { prefs.update { it.copy(sensors = it.sensors.copy(autoDetectRunning = enabled)) } }
+    }
+
+    fun setAutoDetectCycling(enabled: Boolean) {
+        viewModelScope.launch { prefs.update { it.copy(sensors = it.sensors.copy(autoDetectCycling = enabled)) } }
     }
 
     fun setMinimumSustained(minutes: Int) {

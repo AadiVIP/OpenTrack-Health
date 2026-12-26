@@ -61,6 +61,16 @@ enum class SensorOverride {
     PREFER_PEDOMETER,
 }
 
+/**
+ * What happens once sustained motion passes the auto-detection policy.
+ *
+ * [SUGGEST] posts a notification asking the user to confirm; [AUTO_START] begins recording
+ * immediately, with a "Discard (Vehicle)" action on the ongoing notification and a five-minute
+ * vehicle-motion abort guard.
+ */
+@Serializable
+enum class DetectionMode { SUGGEST, AUTO_START }
+
 @Serializable
 enum class BiologicalSex { MALE, FEMALE, UNSPECIFIED }
 
@@ -140,6 +150,15 @@ data class SensorSettings(
      * produced workouts with no track at all rather than a slightly loose one.
      */
     val maxGpsAccuracyM: Double = 35.0,
+    /** Defaults to [DetectionMode.AUTO_START] so existing installs keep their behaviour. */
+    val detectionMode: DetectionMode = DetectionMode.AUTO_START,
+    val autoDetectWalking: Boolean = true,
+    val autoDetectRunning: Boolean = true,
+    /**
+     * Off by default: Play Services routinely reports slow city scooters and motorbikes as
+     * `ON_BICYCLE`, so cycling opt-in is the safest default for two-wheeler riders.
+     */
+    val autoDetectCycling: Boolean = false,
 )
 
 @Serializable

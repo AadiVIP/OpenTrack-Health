@@ -15,6 +15,7 @@ import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.FloorsClimbedRecord
 import androidx.health.connect.client.records.HeightRecord
 import androidx.health.connect.client.records.HydrationRecord
+import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.SpeedRecord
 import androidx.health.connect.client.records.StepsCadenceRecord
@@ -64,6 +65,7 @@ import java.time.ZoneOffset
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToLong
+import kotlin.reflect.KClass
 
 data class HealthPermissionState(
     val available: Boolean,
@@ -242,6 +244,62 @@ class HealthConnectRepository @Inject constructor(
     suspend fun grantedPermissions(): Set<String> {
         val client = clientOrNull() ?: return emptySet()
         return runCatching { client.permissionController.getGrantedPermissions() }.getOrDefault(emptySet())
+    }
+
+    /**
+     * Deletes the Health Connect records previously written for [sessionId].
+     *
+     * Uses the same deterministic client record ids as [sync], so records that were never written
+     * are simply not found. Gated on the same write grants that produced each record type, and
+     * serialised with [mutex] so it cannot interleave with an in-flight sync. Fails soft: returns
+     * false when Health Connect is unavailable, not connected, or a delete call fails — deleting
+     * a local workout must never fail because of Health Connect.
+     */
+    suspend fun deleteWorkoutRecords(sessionId: String): Boolean = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            if (availability() != HealthAvailability.AVAILABLE) return@withLock false
+            val client = clientOrNull() ?: return@withLock false
+            val granted = runCatching { client.permissionController.getGrantedPermissions() }
+                .getOrDefault(emptySet())
+            fun canWrite(record: KClass<out Record>): Boolean =
+                HealthPermission.getWritePermission(record) in granted
+            suspend fun delete(record: KClass<out Record>, clientId: String) {
+                client.deleteRecords(record, emptyList(), listOf(clientId))
+            }
+            val deletions = buildList<suspend () -> Unit> {
+                if (canWrite(ExerciseSessionRecord::class)) {
+                    add { delete(ExerciseSessionRecord::class, HealthRecordIds.workout(sessionId)) }
+                }
+                if (canWrite(DistanceRecord::class)) {
+                    add { delete(DistanceRecord::class, HealthRecordIds.workoutDistance(sessionId)) }
+                }
+                if (canWrite(ActiveCaloriesBurnedRecord::class)) {
+                    add { delete(ActiveCaloriesBurnedRecord::class, HealthRecordIds.workoutActiveCalories(sessionId)) }
+                }
+                if (canWrite(TotalCaloriesBurnedRecord::class)) {
+                    add { delete(TotalCaloriesBurnedRecord::class, HealthRecordIds.workoutTotalCalories(sessionId)) }
+                }
+                if (canWrite(ElevationGainedRecord::class)) {
+                    add { delete(ElevationGainedRecord::class, HealthRecordIds.workoutElevation(sessionId)) }
+                }
+                if (canWrite(FloorsClimbedRecord::class)) {
+                    add { delete(FloorsClimbedRecord::class, HealthRecordIds.workoutFloors(sessionId)) }
+                }
+                if (canWrite(SpeedRecord::class)) {
+                    add { delete(SpeedRecord::class, HealthRecordIds.workoutSpeed(sessionId)) }
+                }
+                if (canWrite(StepsRecord::class)) {
+                    add { delete(StepsRecord::class, HealthRecordIds.workoutSteps(sessionId)) }
+                    add { delete(StepsCadenceRecord::class, HealthRecordIds.workoutCadence(sessionId)) }
+                }
+            }
+            if (deletions.isEmpty()) return@withLock false
+            var allDeleted = true
+            for (deleteRecord in deletions) {
+                if (runCatching { deleteRecord() }.isFailure) allDeleted = false
+            }
+            allDeleted
+        }
     }
 
     /**
